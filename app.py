@@ -10,6 +10,7 @@ from auth import (
 )
 from config import get_supabase_client
 from evidence_vault import show_evidence_vault
+from incident_timeline import show_incident_timeline
 
 
 st.set_page_config(
@@ -20,11 +21,22 @@ st.set_page_config(
 
 
 # ---------------------------------------------------------
-# NAVIGATION
+# MODULE NAVIGATION
 # ---------------------------------------------------------
 
+MODULES = [
+    "Dashboard",
+    "Case Management",
+    "Evidence Vault",
+    "Incident Timeline",
+    "Integrity Verification",
+    "Pakistani Legal Assistant",
+    "Documentation Report",
+]
+
+
 def navigate_to(page):
-    """Update both navigation states before the next rerun."""
+    """Navigate to a module from a dashboard button."""
     st.session_state["navigation_page"] = page
     st.session_state["main_navigation"] = page
 
@@ -61,7 +73,10 @@ def show_authentication():
 
         with st.form("login_form"):
             email = st.text_input("Email address")
-            password = st.text_input("Password", type="password")
+            password = st.text_input(
+                "Password",
+                type="password",
+            )
 
             submitted = st.form_submit_button(
                 "Login",
@@ -75,7 +90,6 @@ def show_authentication():
                 try:
                     login_user(email, password)
                     st.session_state["navigation_page"] = "Dashboard"
-                    st.success("Login successful.")
                     st.rerun()
 
                 except Exception as error:
@@ -257,10 +271,8 @@ def show_case_management(user):
             )
 
             description = st.text_area("Incident description")
-
             incident_date = st.date_input("Incident date")
             incident_time = st.time_input("Approximate incident time")
-
             platform = st.text_input("Platform or website")
 
             submitted = st.form_submit_button(
@@ -403,6 +415,41 @@ def show_case_management(user):
 
 
 # ---------------------------------------------------------
+# DASHBOARD STATISTICS
+# ---------------------------------------------------------
+
+def get_dashboard_statistics(user_id):
+    supabase = get_supabase_client()
+
+    cases_response = (
+        supabase.table("cases")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .execute()
+    )
+
+    evidence_response = (
+        supabase.table("evidence")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .execute()
+    )
+
+    timeline_response = (
+        supabase.table("timeline_events")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .execute()
+    )
+
+    return {
+        "cases": cases_response.count or 0,
+        "evidence": evidence_response.count or 0,
+        "events": timeline_response.count or 0,
+    }
+
+
+# ---------------------------------------------------------
 # DASHBOARD
 # ---------------------------------------------------------
 
@@ -419,58 +466,42 @@ def show_dashboard(user):
     st.subheader(f"Welcome, {full_name}")
 
     st.write(
-        "Manage your cyber incident records and digital evidence "
-        "from one place."
+        "Manage cyber incident records, preserve digital evidence "
+        "and prepare structured documentation."
     )
 
-    # Dashboard statistics
     try:
-        cases = get_user_cases(user["id"])
-        total_cases = len(cases)
+        stats = get_dashboard_statistics(user["id"])
 
-        supabase = get_supabase_client()
+        col1, col2, col3 = st.columns(3)
 
-        evidence_response = (
-            supabase.table("evidence")
-            .select("id", count="exact")
-            .eq("user_id", user["id"])
-            .execute()
-        )
+        with col1:
+            st.metric("Incident Cases", stats["cases"])
 
-        total_evidence = evidence_response.count or 0
+        with col2:
+            st.metric("Evidence Files", stats["evidence"])
+
+        with col3:
+            st.metric("Timeline Events", stats["events"])
 
     except Exception as error:
-        st.warning(f"Some dashboard statistics could not be loaded: {error}")
-        total_cases = 0
-        total_evidence = 0
-
-    st.divider()
-
-    metric1, metric2 = st.columns(2)
-
-    with metric1:
-        st.metric("Total Incident Cases", total_cases)
-
-    with metric2:
-        st.metric("Registered Evidence Files", total_evidence)
+        st.warning(f"Dashboard statistics unavailable: {error}")
 
     st.divider()
 
     st.subheader("Application Modules")
-    st.caption("Select a module to continue.")
+    st.caption("Select a module to open its workspace.")
 
+    # First row
     col1, col2 = st.columns(2, gap="large")
 
     with col1:
         with st.container(border=True):
             st.markdown("### 📁 Case Management")
-
             st.write(
-                "Create cyber incident cases, review incident details, "
+                "Create cyber incident cases, review incident details "
                 "and manage case status."
             )
-
-            st.write("")
             st.button(
                 "Open Case Management",
                 key="dashboard_case_button",
@@ -483,13 +514,10 @@ def show_dashboard(user):
     with col2:
         with st.container(border=True):
             st.markdown("### 🔐 Evidence Vault")
-
             st.write(
-                "Register digital evidence, record SHA-256 baselines, "
-                "and securely retrieve stored evidence files."
+                "Register digital evidence, record SHA-256 baselines "
+                "and retrieve stored evidence files."
             )
-
-            st.write("")
             st.button(
                 "Open Evidence Vault",
                 key="dashboard_evidence_button",
@@ -499,25 +527,164 @@ def show_dashboard(user):
                 args=("Evidence Vault",),
             )
 
+    # Second row
+    col3, col4 = st.columns(2, gap="large")
+
+    with col3:
+        with st.container(border=True):
+            st.markdown("### 🕒 Incident Timeline")
+            st.write(
+                "Record incident events and organize them "
+                "chronologically for each case."
+            )
+            st.button(
+                "Open Incident Timeline",
+                key="dashboard_timeline_button",
+                type="primary",
+                use_container_width=True,
+                on_click=navigate_to,
+                args=("Incident Timeline",),
+            )
+
+    with col4:
+        with st.container(border=True):
+            st.markdown("### 🛡️ Integrity Verification")
+            st.write(
+                "Compare stored evidence files with their registered "
+                "SHA-256 integrity baselines."
+            )
+            st.button(
+                "Open Integrity Verification",
+                key="dashboard_integrity_button",
+                use_container_width=True,
+                on_click=navigate_to,
+                args=("Integrity Verification",),
+            )
+
+    # Third row
+    col5, col6 = st.columns(2, gap="large")
+
+    with col5:
+        with st.container(border=True):
+            st.markdown("### ⚖️ Pakistani Legal Assistant")
+            st.write(
+                "Explore Pakistani cyber laws and receive "
+                "source-grounded legal information."
+            )
+            st.button(
+                "Open Pakistani Legal Assistant",
+                key="dashboard_legal_button",
+                use_container_width=True,
+                on_click=navigate_to,
+                args=("Pakistani Legal Assistant",),
+            )
+
+    with col6:
+        with st.container(border=True):
+            st.markdown("### 📄 Documentation Report")
+            st.write(
+                "Prepare structured incident and digital evidence "
+                "documentation reports."
+            )
+            st.button(
+                "Open Documentation Report",
+                key="dashboard_report_button",
+                use_container_width=True,
+                on_click=navigate_to,
+                args=("Documentation Report",),
+            )
+
+
+# ---------------------------------------------------------
+# PLACEHOLDER WORKSPACES
+# ---------------------------------------------------------
+
+def show_module_placeholder(title, description, planned_features):
+    """Display a navigable workspace for a module not yet implemented."""
+
+    st.title(title)
+
+    st.info(
+        "This module is part of the EvidenceShield PK application "
+        "and its functionality is under development."
+    )
+
+    st.write(description)
+
+    st.subheader("Planned functionality")
+
+    for feature in planned_features:
+        st.markdown(f"- {feature}")
+
+    st.warning(
+        "This workspace is a navigation placeholder. "
+        "The functions listed above are not yet available."
+    )
+
+    st.button(
+        "Return to Dashboard",
+        type="primary",
+        on_click=navigate_to,
+        args=("Dashboard",),
+    )
+
+
+def show_integrity_verification():
+    show_module_placeholder(
+        "🛡️ Integrity Verification",
+        "Verify whether a stored evidence file matches its original "
+        "registered SHA-256 baseline.",
+        [
+            "Select a registered evidence record.",
+            "Retrieve the original file from private storage.",
+            "Recalculate its SHA-256 hash.",
+            "Compare the calculated hash with the stored baseline.",
+            "Display MATCH, MISMATCH or VERIFICATION ERROR.",
+        ],
+    )
+
+
+def show_legal_assistant():
+    show_module_placeholder(
+        "⚖️ Pakistani Legal Assistant",
+        "A legal information assistant designed around verified "
+        "Pakistani cybercrime legislation.",
+        [
+            "Search relevant legal provisions.",
+            "Retrieve passages from verified legal documents.",
+            "Provide plain-language explanations.",
+            "Display the legal document and section references.",
+            "Distinguish legal information from professional legal advice.",
+        ],
+    )
+
+
+def show_documentation_report():
+    show_module_placeholder(
+        "📄 Documentation Report",
+        "Prepare an organized report using incident, evidence "
+        "and timeline information.",
+        [
+            "Select an incident case.",
+            "Include incident details and timeline events.",
+            "Include registered evidence metadata and hash values.",
+            "Generate a structured PDF report.",
+            "Include the EvidenceShield PK limitations disclaimer.",
+        ],
+    )
+
 
 # ---------------------------------------------------------
 # APPLICATION NAVIGATION
 # ---------------------------------------------------------
 
 def show_application(user):
-
     profile = get_user_profile(user)
 
-    pages = [
-        "Dashboard",
-        "Case Management",
-        "Evidence Vault",
-    ]
-
-    if st.session_state.get("navigation_page") not in pages:
+    if st.session_state.get("navigation_page") not in MODULES:
         st.session_state["navigation_page"] = "Dashboard"
 
-    if st.session_state.get("main_navigation") not in pages:
+    if st.session_state.get("main_navigation") not in MODULES:
         st.session_state["main_navigation"] = (
             st.session_state["navigation_page"]
         )
@@ -534,7 +701,7 @@ def show_application(user):
 
         selected_page = st.radio(
             "Navigation",
-            pages,
+            MODULES,
             key="main_navigation",
         )
 
@@ -558,6 +725,18 @@ def show_application(user):
 
     elif selected_page == "Evidence Vault":
         show_evidence_vault(user)
+
+    elif selected_page == "Incident Timeline":
+        show_incident_timeline(user)
+
+    elif selected_page == "Integrity Verification":
+        show_integrity_verification()
+
+    elif selected_page == "Pakistani Legal Assistant":
+        show_legal_assistant()
+
+    elif selected_page == "Documentation Report":
+        show_documentation_report()
 
 
 # ---------------------------------------------------------
