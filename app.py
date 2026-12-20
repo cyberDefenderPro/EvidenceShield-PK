@@ -29,24 +29,7 @@ PAKISTAN_TZ = ZoneInfo("Asia/Karachi")
 
 
 # --------------------------------------------------
-# FORM RESET HELPER
-# --------------------------------------------------
-
-def reset_form_if_requested(flag, field_keys):
-    """
-    Clear widget values on the next Streamlit run.
-    This avoids modifying widget state after widgets
-    have already been created in the current run.
-    """
-
-    if st.session_state.pop(flag, False):
-
-        for key in field_keys:
-            st.session_state.pop(key, None)
-
-
-# --------------------------------------------------
-# APPLICATION STYLING
+# STYLING
 # --------------------------------------------------
 
 st.markdown("""
@@ -136,17 +119,14 @@ a {
 
 
 # --------------------------------------------------
-# COMMON HEADER
+# HEADER
 # --------------------------------------------------
 
 def show_header():
 
     with st.container(border=True):
-
         st.title("🛡️ EvidenceShield PK")
-
         st.markdown("**Preserve. Verify. Document.**")
-
         st.write(
             "A digital evidence preservation and cybercrime "
             "documentation platform for Pakistan."
@@ -159,16 +139,9 @@ def show_header():
 
 def show_authentication():
 
-    registration_keys = [
-        "reg_full_name",
-        "reg_email",
-        "reg_password",
-        "reg_confirm_password",
-    ]
-
-    reset_form_if_requested(
-        "_reset_registration",
-        registration_keys
+    # Use a new generation of widget keys after successful registration.
+    generation = st.session_state.get(
+        "registration_generation", 0
     )
 
     show_header()
@@ -181,7 +154,6 @@ def show_authentication():
     )
 
     if "registration_message" in st.session_state:
-
         st.success(
             st.session_state.pop("registration_message")
         )
@@ -217,13 +189,11 @@ def show_authentication():
         if login_button:
 
             if not email.strip() or not password:
-
                 st.warning(
                     "Please enter both email and password."
                 )
 
             else:
-
                 try:
 
                     response = login_user(
@@ -232,60 +202,55 @@ def show_authentication():
                     )
 
                     if response.user and response.session:
-
                         st.success("Login successful!")
-
                         st.rerun()
 
                     else:
-
                         st.error(
                             "Login could not be completed. "
                             "Please check your credentials."
                         )
 
-                except Exception:
-
+                except Exception as error:
                     st.error(
-                        "Login failed. Check your credentials "
-                        "and account verification status."
+                        f"Login failed: {str(error)}"
                     )
 
     with register_tab:
 
         st.subheader("Create a new account")
 
-        with st.form("registration_form"):
+        with st.form(
+            f"registration_form_{generation}"
+        ):
 
             full_name = st.text_input(
                 "Full Name :red[*]",
                 placeholder="Enter your full name",
-                key="reg_full_name"
+                key=f"reg_full_name_{generation}"
             )
 
             email = st.text_input(
                 "Email Address :red[*]",
                 placeholder="Enter your email",
-                key="reg_email"
+                key=f"reg_email_{generation}"
             )
 
             password = st.text_input(
                 "Create Password :red[*]",
                 type="password",
                 placeholder="Minimum 8 characters",
-                key="reg_password"
+                key=f"reg_password_{generation}"
             )
 
             confirm_password = st.text_input(
                 "Confirm Password :red[*]",
                 type="password",
                 placeholder="Re-enter your password",
-                key="reg_confirm_password"
+                key=f"reg_confirm_password_{generation}"
             )
 
-            st.caption(
-                ":red[*] Required field"
-            )
+            st.caption(":red[*] Required field")
 
             register_button = st.form_submit_button(
                 "Create Account",
@@ -295,21 +260,17 @@ def show_authentication():
         if register_button:
 
             if not full_name.strip():
-
                 st.warning("Please enter your full name.")
 
             elif not email.strip():
-
                 st.warning("Please enter your email address.")
 
             elif len(password) < 8:
-
                 st.warning(
                     "Password must contain at least 8 characters."
                 )
 
             elif password != confirm_password:
-
                 st.warning("Passwords do not match.")
 
             else:
@@ -329,15 +290,21 @@ def show_authentication():
                             "email": response.user.email,
                         }
 
-                        st.session_state["_reset_registration"] = True
+                        st.session_state[
+                            "registration_generation"
+                        ] = generation + 1
 
                         st.rerun()
 
                     elif response.user:
 
-                        st.session_state["_reset_registration"] = True
+                        st.session_state[
+                            "registration_generation"
+                        ] = generation + 1
 
-                        st.session_state["registration_message"] = (
+                        st.session_state[
+                            "registration_message"
+                        ] = (
                             "Registration successful! Please check "
                             "your email and verify your account "
                             "before logging in."
@@ -346,17 +313,15 @@ def show_authentication():
                         st.rerun()
 
                     else:
-
                         st.error(
                             "Registration could not be completed."
                         )
 
-                except Exception:
+                except Exception as error:
 
+                    # Display the actual Supabase error.
                     st.error(
-                        "Registration failed. The email may already "
-                        "be registered, or the password may not "
-                        "meet authentication requirements."
+                        f"Registration failed: {str(error)}"
                     )
 
 
@@ -374,7 +339,7 @@ def get_user_profile(user):
 
         profile = (
             supabase.table("profiles")
-            .select("full_name")
+            .select("full_name, email")
             .eq("id", user["id"])
             .maybe_single()
             .execute()
@@ -385,28 +350,23 @@ def get_user_profile(user):
             saved_name = profile.data.get("full_name")
 
             if saved_name and saved_name.strip():
-
                 full_name = saved_name.strip()
 
     except Exception:
-
         pass
 
     return full_name
 
 
 # --------------------------------------------------
-# DASHBOARD MODULE CARDS
+# DASHBOARD CARDS
 # --------------------------------------------------
 
 def show_feature_card(icon, title, description, status):
 
     with st.container(border=True):
-
         st.subheader(f"{icon} {title}")
-
         st.write(description)
-
         st.caption(status)
 
 
@@ -431,7 +391,6 @@ def show_dashboard(user):
     col1, col2, col3 = st.columns(3)
 
     with col1:
-
         show_feature_card(
             "📁",
             "Case Management",
@@ -440,7 +399,6 @@ def show_dashboard(user):
         )
 
     with col2:
-
         show_feature_card(
             "🔐",
             "Evidence Vault",
@@ -449,7 +407,6 @@ def show_dashboard(user):
         )
 
     with col3:
-
         show_feature_card(
             "🕒",
             "Incident Timeline",
@@ -460,7 +417,6 @@ def show_dashboard(user):
     col4, col5, col6 = st.columns(3)
 
     with col4:
-
         show_feature_card(
             "🔎",
             "Integrity Verification",
@@ -469,7 +425,6 @@ def show_dashboard(user):
         )
 
     with col5:
-
         show_feature_card(
             "⚖️",
             "Pakistani Legal Assistant",
@@ -478,7 +433,6 @@ def show_dashboard(user):
         )
 
     with col6:
-
         show_feature_card(
             "📄",
             "Documentation Reports",
@@ -518,7 +472,7 @@ def show_dashboard(user):
 
 
 # --------------------------------------------------
-# CASE REFERENCE GENERATOR
+# CASE REFERENCE
 # --------------------------------------------------
 
 def generate_case_reference():
@@ -531,23 +485,15 @@ def generate_case_reference():
 
 
 # --------------------------------------------------
-# CASE MANAGEMENT: CREATE CASE
+# CREATE CASE
 # --------------------------------------------------
 
 def create_case(user):
 
-    creation_keys = [
-        "case_create_title",
-        "case_create_type",
-        "case_create_description",
-        "case_create_platform",
-        "case_create_date",
-        "case_create_time",
-    ]
-
-    reset_form_if_requested(
-        "_reset_case_creation",
-        creation_keys
+    # A new generation produces completely fresh widgets
+    # after a successful case submission.
+    generation = st.session_state.get(
+        "case_form_generation", 0
     )
 
     st.subheader("Create New Incident Case")
@@ -563,12 +509,14 @@ def create_case(user):
         f"Generated Case Reference: **{case_reference}**"
     )
 
-    with st.form("create_case_form"):
+    with st.form(
+        f"create_case_form_{generation}"
+    ):
 
         title = st.text_input(
             "Case Title :red[*]",
             placeholder="Example: Social media account impersonation",
-            key="case_create_title"
+            key=f"case_title_{generation}"
         )
 
         incident_type = st.selectbox(
@@ -583,23 +531,23 @@ def create_case(user):
                 "Phishing",
                 "Other"
             ],
-            key="case_create_type"
+            key=f"case_type_{generation}"
         )
 
         description = st.text_area(
             "Incident Description :red[*]",
             placeholder="Describe what happened...",
             height=130,
-            key="case_create_description"
+            key=f"case_description_{generation}"
         )
 
         platform = st.text_input(
             "Platform / Website (Optional)",
             placeholder="Example: Facebook, WhatsApp, Website",
-            key="case_create_platform"
+            key=f"case_platform_{generation}"
         )
 
-        st.write("**Incident Date :red[*] and Time :red[*]**")
+        st.write("**Incident Date and Time**")
 
         date_col, time_col = st.columns(2)
 
@@ -608,7 +556,7 @@ def create_case(user):
             incident_date = st.date_input(
                 "Incident Date :red[*]",
                 value=date.today(),
-                key="case_create_date"
+                key=f"case_date_{generation}"
             )
 
         with time_col:
@@ -616,7 +564,7 @@ def create_case(user):
             incident_time = st.time_input(
                 "Incident Time :red[*]",
                 value=time(12, 0),
-                key="case_create_time"
+                key=f"case_time_{generation}"
             )
 
         st.caption(":red[*] Required field")
@@ -665,7 +613,10 @@ def create_case(user):
                     payload
                 ).execute()
 
-                st.session_state["_reset_case_creation"] = True
+                # Increment generation to create a new empty form.
+                st.session_state[
+                    "case_form_generation"
+                ] = generation + 1
 
                 st.session_state["case_message"] = (
                     f"Case {case_reference} created successfully."
@@ -673,17 +624,15 @@ def create_case(user):
 
                 st.rerun()
 
-            except Exception:
+            except Exception as error:
 
                 st.error(
-                    "The case could not be created. "
-                    "Please check your Supabase connection, "
-                    "database structure and RLS policies."
+                    f"Case creation failed: {str(error)}"
                 )
 
 
 # --------------------------------------------------
-# CASE MANAGEMENT: VIEW CASES
+# RETRIEVE USER CASES
 # --------------------------------------------------
 
 def get_user_cases(user):
@@ -705,15 +654,18 @@ def get_user_cases(user):
 
         return response.data or []
 
-    except Exception:
+    except Exception as error:
 
         st.error(
-            "Unable to retrieve cases. Please check your "
-            "Supabase connection and database permissions."
+            f"Unable to retrieve cases: {str(error)}"
         )
 
         return []
 
+
+# --------------------------------------------------
+# DISPLAY CASE LIST
+# --------------------------------------------------
 
 def show_case_list(cases):
 
@@ -748,7 +700,7 @@ def show_case_list(cases):
 
 
 # --------------------------------------------------
-# CASE MANAGEMENT: VIEW AND UPDATE INDIVIDUAL CASE
+# RETRIEVE INDIVIDUAL CASE
 # --------------------------------------------------
 
 def get_case_details(user, case_id):
@@ -768,12 +720,18 @@ def get_case_details(user, case_id):
 
         return response.data
 
-    except Exception:
+    except Exception as error:
 
-        st.error("Unable to retrieve the selected case.")
+        st.error(
+            f"Unable to retrieve the selected case: {str(error)}"
+        )
 
         return None
 
+
+# --------------------------------------------------
+# UPDATE INDIVIDUAL CASE
+# --------------------------------------------------
 
 def show_case_details(user, case):
 
@@ -819,11 +777,8 @@ def show_case_details(user, case):
     ]
 
     if case["incident_type"] in incident_types:
-
         selected_type = case["incident_type"]
-
     else:
-
         selected_type = "Other"
 
     statuses = [
@@ -874,12 +829,10 @@ def show_case_details(user, case):
                 value=current_time
             )
 
-        current_status = case["status"]
-
         status = st.selectbox(
             "Case Status :red[*]",
             statuses,
-            index=statuses.index(current_status)
+            index=statuses.index(case["status"])
         )
 
         st.caption(":red[*] Required field")
@@ -939,11 +892,10 @@ def show_case_details(user, case):
 
                 st.rerun()
 
-            except Exception:
+            except Exception as error:
 
                 st.error(
-                    "The case could not be updated. "
-                    "Please check your database permissions."
+                    f"Case update failed: {str(error)}"
                 )
 
 
@@ -1013,7 +965,7 @@ def show_case_management(user):
 
 
 # --------------------------------------------------
-# MAIN DASHBOARD NAVIGATION
+# MAIN APPLICATION NAVIGATION
 # --------------------------------------------------
 
 def show_application(user):
@@ -1055,7 +1007,6 @@ def show_application(user):
             try:
 
                 logout_user()
-
                 st.rerun()
 
             except Exception:
