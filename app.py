@@ -8,6 +8,8 @@ from auth import (
     get_current_user,
 )
 
+from config import get_supabase_client
+
 
 # =========================================================
 # PAGE CONFIGURATION
@@ -22,19 +24,17 @@ st.set_page_config(
 
 
 # =========================================================
-# LIGHT THEME - CUSTOM CSS
+# LIGHT PROFESSIONAL THEME
 # =========================================================
 
 st.markdown("""
 <style>
 
-/* Application background */
 .stApp {
     background-color: #F4F7FB;
     color: #1E293B;
 }
 
-/* Main content area */
 [data-testid="stMain"] {
     background-color: #F4F7FB;
 }
@@ -45,13 +45,15 @@ st.markdown("""
     max-width: 1200px;
 }
 
-/* All headings */
+/* Headings */
+
 h1, h2, h3, h4, h5 {
     color: #12345A !important;
     font-weight: 700 !important;
 }
 
 /* General text */
+
 p, li, label,
 .stMarkdown,
 [data-testid="stWidgetLabel"] {
@@ -59,6 +61,7 @@ p, li, label,
 }
 
 /* Sidebar */
+
 [data-testid="stSidebar"] {
     background-color: #FFFFFF !important;
     border-right: 1px solid #E2E8F0;
@@ -68,14 +71,14 @@ p, li, label,
     color: #1E293B !important;
 }
 
-/* Sidebar heading */
 [data-testid="stSidebar"] h1,
 [data-testid="stSidebar"] h2,
 [data-testid="stSidebar"] h3 {
     color: #12345A !important;
 }
 
-/* Cards and bordered containers */
+/* Cards */
+
 [data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #FFFFFF !important;
     border: 1px solid #DCE5F0 !important;
@@ -83,6 +86,7 @@ p, li, label,
 }
 
 /* Input fields */
+
 .stTextInput input,
 .stTextArea textarea {
     background-color: #FFFFFF !important;
@@ -91,48 +95,41 @@ p, li, label,
     border-radius: 7px !important;
 }
 
-/* Input placeholders */
 .stTextInput input::placeholder,
 .stTextArea textarea::placeholder {
     color: #94A3B8 !important;
 }
 
 /* Select boxes */
+
 .stSelectbox div[data-baseweb="select"] {
     background-color: #FFFFFF !important;
     color: #1E293B !important;
 }
 
 /* Buttons */
-.stButton button {
+
+.stButton button,
+.stFormSubmitButton button {
     background-color: #155EEF !important;
     color: #FFFFFF !important;
     border: none !important;
     border-radius: 8px !important;
     font-weight: 600 !important;
-    padding: 0.5rem 1rem !important;
 }
 
-.stButton button p {
-    color: #FFFFFF !important;
-}
-
-.stButton button:hover {
-    background-color: #1047B8 !important;
-}
-
-/* Form submit buttons */
-.stFormSubmitButton button {
-    background-color: #155EEF !important;
-    color: #FFFFFF !important;
-    border-radius: 8px !important;
-}
-
+.stButton button p,
 .stFormSubmitButton button p {
     color: #FFFFFF !important;
 }
 
+.stButton button:hover,
+.stFormSubmitButton button:hover {
+    background-color: #1047B8 !important;
+}
+
 /* Tabs */
+
 .stTabs [data-baseweb="tab-list"] {
     background-color: #EAF0F8;
     border-radius: 8px;
@@ -148,39 +145,34 @@ p, li, label,
 }
 
 /* Dividers */
+
 hr {
     border-color: #DCE5F0 !important;
 }
 
 /* Alerts */
+
 [data-testid="stAlert"] {
     background-color: #FFFFFF !important;
 }
 
 /* Links */
+
 a {
     color: #155EEF !important;
 }
 
-/* Footer */
-.footer {
-    text-align: center;
-    color: #64748B !important;
-    font-size: 13px;
-    padding: 20px 0;
-}
-
 /* Hero section */
+
 .hero {
     background: linear-gradient(120deg, #12345A, #155EEF);
     padding: 28px;
     border-radius: 14px;
-    color: white !important;
     margin-bottom: 25px;
 }
 
 .hero h1 {
-    color: white !important;
+    color: #FFFFFF !important;
     margin-bottom: 8px;
 }
 
@@ -189,12 +181,7 @@ a {
     font-size: 16px;
 }
 
-/* Feature card text */
-.feature-title {
-    color: #12345A !important;
-    font-size: 18px;
-    font-weight: 700;
-}
+/* Feature descriptions */
 
 .feature-description {
     color: #475569 !important;
@@ -202,6 +189,7 @@ a {
 }
 
 /* Disclaimer */
+
 .disclaimer {
     background-color: #FFF7E6;
     border: 1px solid #F3D49B;
@@ -209,6 +197,15 @@ a {
     padding: 15px;
     color: #754C00 !important;
     font-size: 13px;
+}
+
+/* Footer */
+
+.footer {
+    text-align: center;
+    color: #64748B !important;
+    font-size: 13px;
+    padding: 20px 0;
 }
 
 </style>
@@ -224,6 +221,7 @@ def show_header():
     st.markdown("""
     <div class="hero">
         <h1>🛡️ EvidenceShield PK</h1>
+
         <p>
             Preserve. Verify. Document.
             <br>
@@ -235,7 +233,7 @@ def show_header():
 
 
 # =========================================================
-# AUTHENTICATION SCREEN
+# AUTHENTICATION
 # =========================================================
 
 def show_authentication():
@@ -312,8 +310,8 @@ def show_authentication():
                 except Exception:
 
                     st.error(
-                        "Login failed. Please check your "
-                        "email, password and account verification."
+                        "Login failed. Check your credentials "
+                        "and account verification status."
                     )
 
     # -----------------------------------------------------
@@ -415,8 +413,44 @@ def show_authentication():
                     st.error(
                         "Registration failed. The email may "
                         "already be registered, or the password "
-                        "may not meet your authentication settings."
+                        "may not meet authentication requirements."
                     )
+
+
+# =========================================================
+# RETRIEVE USER PROFILE
+# =========================================================
+
+def get_user_profile(user):
+
+    full_name = user.get("email", "User")
+
+    try:
+
+        supabase = get_supabase_client()
+
+        profile = (
+            supabase.table("profiles")
+            .select("full_name")
+            .eq("id", user["id"])
+            .maybe_single()
+            .execute()
+        )
+
+        if profile.data:
+
+            saved_name = profile.data.get("full_name")
+
+            if saved_name and saved_name.strip():
+
+                full_name = saved_name.strip()
+
+    except Exception:
+
+        # Keep the dashboard accessible if profile lookup fails.
+        pass
+
+    return full_name
 
 
 # =========================================================
@@ -427,9 +461,7 @@ def show_feature_card(icon, title, description, status):
 
     with st.container(border=True):
 
-        st.markdown(
-            f"### {icon} {title}"
-        )
+        st.markdown(f"### {icon} {title}")
 
         st.markdown(
             f'<p class="feature-description">'
@@ -446,7 +478,13 @@ def show_feature_card(icon, title, description, status):
 
 def show_dashboard(user):
 
-    # Sidebar
+    # Retrieve full name from Supabase
+    full_name = get_user_profile(user)
+
+    # -----------------------------------------------------
+    # SIDEBAR
+    # -----------------------------------------------------
+
     with st.sidebar:
 
         st.markdown("## 🛡️ EvidenceShield PK")
@@ -455,9 +493,9 @@ def show_dashboard(user):
 
         st.markdown("### Account")
 
-        st.write(
-            user.get("email", "User")
-        )
+        st.markdown(f"**{full_name}**")
+
+        st.caption(user.get("email", ""))
 
         st.divider()
 
@@ -494,17 +532,19 @@ def show_dashboard(user):
 
             except Exception:
 
-                st.error(
-                    "Logout failed. Please try again."
-                )
+                st.error("Logout failed. Please try again.")
 
-    # Main content
+    # -----------------------------------------------------
+    # MAIN DASHBOARD CONTENT
+    # -----------------------------------------------------
+
     show_header()
 
     st.markdown("## Dashboard")
 
     st.write(
-        "Welcome to your digital incident and evidence "
+        f"Welcome, **{full_name}**. "
+        "This is your digital incident and evidence "
         "documentation workspace."
     )
 
@@ -515,7 +555,10 @@ def show_dashboard(user):
         "report generation are still under development."
     )
 
-    # Feature cards
+    # -----------------------------------------------------
+    # PLATFORM MODULES
+    # -----------------------------------------------------
+
     st.markdown("### Platform Modules")
 
     col1, col2, col3 = st.columns(3)
@@ -582,12 +625,17 @@ def show_dashboard(user):
             "Planned module"
         )
 
-    # Security notice
+    # -----------------------------------------------------
+    # LEGAL AND FORENSIC DISCLAIMER
+    # -----------------------------------------------------
+
     st.markdown("### Important Notice")
 
     st.markdown("""
     <div class="disclaimer">
-        <strong>Legal and Forensic Disclaimer</strong><br><br>
+
+        <strong>Legal and Forensic Disclaimer</strong>
+        <br><br>
 
         This document is an incident and digital evidence
         organization report generated by EvidenceShield PK.
@@ -599,14 +647,23 @@ def show_dashboard(user):
         the hash recorded when the file was initially
         registered and does not establish authenticity
         before registration.
+
     </div>
     """, unsafe_allow_html=True)
 
+    # -----------------------------------------------------
+    # FOOTER
+    # -----------------------------------------------------
+
     st.markdown("""
     <div class="footer">
+
         EvidenceShield PK | Preserve. Verify. Document.
+
         <br>
+
         Built for responsible digital evidence documentation.
+
     </div>
     """, unsafe_allow_html=True)
 
