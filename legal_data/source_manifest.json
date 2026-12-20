@@ -1,6 +1,6 @@
 
 {
-  "manifest_version": "1.1",
+  "manifest_version": "1.2",
   "project": "EvidenceShield PK",
   "description": "Registry of Pakistani cybercrime legislation and legal reference documents.",
   "documents": [
@@ -10,16 +10,16 @@
       "local_filename": "14. The Prevention of Electronic Crimes Act, 2016.pdf",
       "legislation_type": "Act",
       "legislation_number": "XL of 2016",
-      "legal_status": "unverified",
-      "legal_status_verified": false,
-      "source_identity_verified": false,
-      "source_url": null,
+      "legal_status": "amended_and_in_force",
+      "legal_status_verified": true,
+      "source_identity_verified": true,
+      "source_url": "https://www.pakistancode.gov.pk/pdffiles/administrator6a061efe0ed5bd153fa8b79b8eb4cba7.pdf",
       "expected_sha256": "791f89f7b12de93e09199390c384c14670e3530c48786a3688477a1e99d95cf0",
-      "approved_for_default_retrieval": false,
+      "approved_for_default_retrieval": true,
       "approved_for_historical_retrieval": false,
-      "include_in_default_index": false,
+      "include_in_default_index": true,
       "is_historical_only": false,
-      "notes": "Original PECA 2016 document. Verify against authoritative enacted text and account for subsequent amendments."
+      "notes": "Officially sourced PECA 2016 base Act. This document must be interpreted together with subsequent amendments, particularly the 2025 Amendment Act. Do not present superseded original wording as the current amended provision."
     },
     {
       "document_id": "PECA-AMENDMENT-2025",
@@ -27,16 +27,16 @@
       "local_filename": "II. The Prevention of Electronic Crimes (Amendment) Act, 2025.pdf",
       "legislation_type": "Amendment Act",
       "legislation_number": "II of 2025",
-      "legal_status": "unverified",
-      "legal_status_verified": false,
-      "source_identity_verified": false,
+      "legal_status": "in_force",
+      "legal_status_verified": true,
+      "source_identity_verified": true,
       "source_url": "https://www.na.gov.pk/uploads/documents/679b243193585_457.pdf",
       "expected_sha256": "0c363beaf3575c228d44c3d47f9b02a18d1faa0384b0699b43caf5584cc94d32",
-      "approved_for_default_retrieval": false,
+      "approved_for_default_retrieval": true,
       "approved_for_historical_retrieval": false,
-      "include_in_default_index": false,
+      "include_in_default_index": true,
       "is_historical_only": false,
-      "notes": "Verify local PDF against the official National Assembly publication and establish its current legal status."
+      "notes": "Official Gazette publication of Act II of 2025. Received Presidential assent on 29 January 2025 and came into force at once. Use alongside the principal PECA Act."
     },
     {
       "document_id": "PECA-2016-COPY-UNKNOWN",
@@ -70,7 +70,7 @@
       "approved_for_historical_retrieval": false,
       "include_in_default_index": false,
       "is_historical_only": false,
-      "notes": "Verify original ordinance, commencement, expiry and subsequent legal effect before deciding current or historical classification."
+      "notes": "Historical legal instrument requiring verification of the exact local PDF and its legal history before enabling retrieval."
     },
     {
       "document_id": "CRIMINAL-LAWS-AMENDMENT-2023",
@@ -87,7 +87,7 @@
       "approved_for_historical_retrieval": false,
       "include_in_default_index": false,
       "is_historical_only": false,
-      "notes": "Do not assume this is a PECA amendment. Verify its actual title, Act number, provisions and relevance to PECA."
+      "notes": "Verify exact title, Act number, official publication and relevance to PECA before approval."
     },
     {
       "document_id": "PECA-RULES-INDEX-2025",
