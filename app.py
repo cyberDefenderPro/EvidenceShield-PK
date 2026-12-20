@@ -1,8 +1,5 @@
 
 import streamlit as st
-import uuid
-from datetime import datetime, date, time
-from zoneinfo import ZoneInfo
 
 from auth import (
     register_user,
@@ -10,334 +7,141 @@ from auth import (
     logout_user,
     get_current_user,
 )
-
 from config import get_supabase_client
+from evidence_vault import show_evidence_vault
 
-
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
 
 st.set_page_config(
     page_title="EvidenceShield PK",
     page_icon="🛡️",
     layout="wide",
-    initial_sidebar_state="expanded",
 )
 
-PAKISTAN_TZ = ZoneInfo("Asia/Karachi")
+
+# ---------------------------------------------------------
+# NAVIGATION
+# ---------------------------------------------------------
+
+def navigate_to(page):
+    st.session_state["navigation_page"] = page
 
 
-# --------------------------------------------------
-# STYLING
-# --------------------------------------------------
-
-st.markdown("""
-<style>
-.stApp {
-    background-color: #F4F7FB;
-    color: #1E293B;
-}
-[data-testid="stMain"] {
-    background-color: #F4F7FB;
-}
-.main .block-container {
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-    max-width: 1200px;
-}
-h1, h2, h3, h4, h5 {
-    color: #12345A !important;
-    font-weight: 700 !important;
-}
-p, li, label,
-[data-testid="stWidgetLabel"] {
-    color: #334155 !important;
-}
-[data-testid="stSidebar"] {
-    background-color: #FFFFFF !important;
-    border-right: 1px solid #E2E8F0;
-}
-[data-testid="stSidebar"] * {
-    color: #1E293B !important;
-}
-[data-testid="stSidebar"] h1,
-[data-testid="stSidebar"] h2,
-[data-testid="stSidebar"] h3 {
-    color: #12345A !important;
-}
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background-color: #FFFFFF !important;
-    border: 1px solid #DCE5F0 !important;
-    border-radius: 12px !important;
-}
-.stTextInput input,
-.stTextArea textarea {
-    background-color: #FFFFFF !important;
-    color: #1E293B !important;
-    border: 1px solid #CBD5E1 !important;
-    border-radius: 7px !important;
-}
-.stButton button,
-.stFormSubmitButton button {
-    background-color: #155EEF !important;
-    color: #FFFFFF !important;
-    border: none !important;
-    border-radius: 8px !important;
-    font-weight: 600 !important;
-}
-.stButton button p,
-.stFormSubmitButton button p {
-    color: #FFFFFF !important;
-}
-.stButton button:hover,
-.stFormSubmitButton button:hover {
-    background-color: #1047B8 !important;
-}
-.stTabs [data-baseweb="tab-list"] {
-    background-color: #EAF0F8;
-    border-radius: 8px;
-    gap: 8px;
-}
-.stTabs [data-baseweb="tab"] {
-    color: #334155 !important;
-}
-.stTabs [aria-selected="true"] {
-    color: #155EEF !important;
-}
-.stAlert {
-    background-color: #FFFFFF !important;
-}
-hr {
-    border-color: #DCE5F0 !important;
-}
-a {
-    color: #155EEF !important;
-}
-</style>
-""", unsafe_allow_html=True)
+def show_branding():
+    st.title("🛡️ EvidenceShield PK")
+    st.caption("Preserve. Verify. Document.")
 
 
-# --------------------------------------------------
-# HEADER
-# --------------------------------------------------
-
-def show_header():
-
-    with st.container(border=True):
-        st.title("🛡️ EvidenceShield PK")
-        st.markdown("**Preserve. Verify. Document.**")
-        st.write(
-            "A digital evidence preservation and cybercrime "
-            "documentation platform for Pakistan."
-        )
-
-
-# --------------------------------------------------
+# ---------------------------------------------------------
 # AUTHENTICATION
-# --------------------------------------------------
+# ---------------------------------------------------------
 
 def show_authentication():
+    show_branding()
 
-    # Use a new generation of widget keys after successful registration.
-    generation = st.session_state.get(
-        "registration_generation", 0
+    st.markdown(
+        "### Digital Evidence Preservation and Cybercrime Documentation"
     )
 
-    show_header()
-
-    st.subheader("Welcome to EvidenceShield PK")
-
-    st.write(
-        "Create an account or log in to access your "
-        "digital incident documentation dashboard."
+    st.info(
+        "Create an account or sign in to organize incident information "
+        "and digital evidence."
     )
 
-    if "registration_message" in st.session_state:
-        st.success(
-            st.session_state.pop("registration_message")
-        )
-
-    login_tab, register_tab = st.tabs(
-        ["Login", "Create Account"]
-    )
+    login_tab, register_tab = st.tabs(["Login", "Register"])
 
     with login_tab:
-
-        st.subheader("Login to your account")
+        st.subheader("Sign in")
 
         with st.form("login_form"):
-
-            email = st.text_input(
-                "Email address",
-                placeholder="Enter your email",
-                key="login_email"
-            )
-
+            email = st.text_input("Email address")
             password = st.text_input(
                 "Password",
                 type="password",
-                placeholder="Enter your password",
-                key="login_password"
             )
 
-            login_button = st.form_submit_button(
+            submitted = st.form_submit_button(
                 "Login",
-                use_container_width=True
+                type="primary",
             )
 
-        if login_button:
-
+        if submitted:
             if not email.strip() or not password:
-                st.warning(
-                    "Please enter both email and password."
-                )
-
+                st.error("Please enter your email and password.")
             else:
                 try:
-
-                    response = login_user(
-                        email.strip(),
-                        password
-                    )
-
-                    if response.user and response.session:
-                        st.success("Login successful!")
-                        st.rerun()
-
-                    else:
-                        st.error(
-                            "Login could not be completed. "
-                            "Please check your credentials."
-                        )
+                    login_user(email, password)
+                    st.session_state["navigation_page"] = "Dashboard"
+                    st.success("Login successful.")
+                    st.rerun()
 
                 except Exception as error:
-                    st.error(
-                        f"Login failed: {str(error)}"
-                    )
+                    st.error(f"Login failed: {error}")
 
     with register_tab:
+        st.subheader("Create an account")
 
-        st.subheader("Create a new account")
-
-        with st.form(
-            f"registration_form_{generation}"
-        ):
-
-            full_name = st.text_input(
-                "Full Name :red[*]",
-                placeholder="Enter your full name",
-                key=f"reg_full_name_{generation}"
+        with st.form("registration_form"):
+            full_name = st.text_input("Full name")
+            register_email = st.text_input(
+                "Email address",
+                key="register_email",
             )
-
-            email = st.text_input(
-                "Email Address :red[*]",
-                placeholder="Enter your email",
-                key=f"reg_email_{generation}"
-            )
-
-            password = st.text_input(
-                "Create Password :red[*]",
+            register_password = st.text_input(
+                "Password",
                 type="password",
-                placeholder="Minimum 8 characters",
-                key=f"reg_password_{generation}"
+                key="register_password",
             )
-
             confirm_password = st.text_input(
-                "Confirm Password :red[*]",
+                "Confirm password",
                 type="password",
-                placeholder="Re-enter your password",
-                key=f"reg_confirm_password_{generation}"
             )
 
-            st.caption(":red[*] Required field")
-
-            register_button = st.form_submit_button(
-                "Create Account",
-                use_container_width=True
+            register_submitted = st.form_submit_button(
+                "Create account",
+                type="primary",
             )
 
-        if register_button:
-
+        if register_submitted:
             if not full_name.strip():
-                st.warning("Please enter your full name.")
+                st.error("Please enter your full name.")
 
-            elif not email.strip():
-                st.warning("Please enter your email address.")
+            elif not register_email.strip():
+                st.error("Please enter your email address.")
 
-            elif len(password) < 8:
-                st.warning(
-                    "Password must contain at least 8 characters."
-                )
+            elif len(register_password) < 6:
+                st.error("Password must contain at least 6 characters.")
 
-            elif password != confirm_password:
-                st.warning("Passwords do not match.")
+            elif register_password != confirm_password:
+                st.error("Passwords do not match.")
 
             else:
-
                 try:
-
-                    response = register_user(
-                        email.strip(),
-                        password,
-                        full_name.strip()
+                    register_user(
+                        register_email,
+                        register_password,
+                        full_name,
                     )
 
-                    if response.user and response.session:
-
-                        st.session_state["user"] = {
-                            "id": str(response.user.id),
-                            "email": response.user.email,
-                        }
-
-                        st.session_state[
-                            "registration_generation"
-                        ] = generation + 1
-
-                        st.rerun()
-
-                    elif response.user:
-
-                        st.session_state[
-                            "registration_generation"
-                        ] = generation + 1
-
-                        st.session_state[
-                            "registration_message"
-                        ] = (
-                            "Registration successful! Please check "
-                            "your email and verify your account "
-                            "before logging in."
-                        )
-
-                        st.rerun()
-
-                    else:
-                        st.error(
-                            "Registration could not be completed."
-                        )
+                    st.success(
+                        "Registration request completed. "
+                        "You can now log in."
+                    )
 
                 except Exception as error:
-
-                    # Display the actual Supabase error.
-                    st.error(
-                        f"Registration failed: {str(error)}"
-                    )
+                    st.error(f"Registration failed: {error}")
 
 
-# --------------------------------------------------
+# ---------------------------------------------------------
 # USER PROFILE
-# --------------------------------------------------
+# ---------------------------------------------------------
 
 def get_user_profile(user):
-
-    full_name = user.get("email", "User")
+    """Retrieve the logged-in user's profile."""
 
     try:
-
         supabase = get_supabase_client()
 
-        profile = (
+        response = (
             supabase.table("profiles")
             .select("full_name, email")
             .eq("id", user["id"])
@@ -345,699 +149,470 @@ def get_user_profile(user):
             .execute()
         )
 
-        if profile.data:
-
-            saved_name = profile.data.get("full_name")
-
-            if saved_name and saved_name.strip():
-                full_name = saved_name.strip()
+        return response.data or {}
 
     except Exception:
-        pass
-
-    return full_name
+        return {}
 
 
-# --------------------------------------------------
-# DASHBOARD CARDS
-# --------------------------------------------------
+# ---------------------------------------------------------
+# CASE MANAGEMENT
+# ---------------------------------------------------------
 
-def show_feature_card(icon, title, description, status):
+def create_case(
+    user_id,
+    title,
+    incident_type,
+    description,
+    incident_datetime,
+    platform,
+):
+    """Create a case for the logged-in user."""
 
-    with st.container(border=True):
-        st.subheader(f"{icon} {title}")
-        st.write(description)
-        st.caption(status)
+    supabase = get_supabase_client()
 
+    import uuid
 
-# --------------------------------------------------
-# DASHBOARD
-# --------------------------------------------------
-
-def show_dashboard(user):
-
-    full_name = get_user_profile(user)
-
-    st.title("Dashboard")
-
-    st.write(
-        f"Welcome, **{full_name}**. "
-        "This is your digital incident and evidence "
-        "documentation workspace."
+    case_reference = (
+        "ESPK-" + uuid.uuid4().hex[:8].upper()
     )
 
-    st.subheader("Platform Modules")
+    case_data = {
+        "user_id": user_id,
+        "case_reference": case_reference,
+        "title": title.strip(),
+        "incident_type": incident_type,
+        "description": description.strip(),
+        "incident_datetime": incident_datetime,
+        "platform": platform.strip(),
+        "status": "open",
+    }
 
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        show_feature_card(
-            "📁",
-            "Case Management",
-            "Create and manage cybercrime incident records.",
-            "Available"
-        )
-
-    with col2:
-        show_feature_card(
-            "🔐",
-            "Evidence Vault",
-            "Store and organize digital evidence files.",
-            "Under development"
-        )
-
-    with col3:
-        show_feature_card(
-            "🕒",
-            "Incident Timeline",
-            "Document incident events chronologically.",
-            "Under development"
-        )
-
-    col4, col5, col6 = st.columns(3)
-
-    with col4:
-        show_feature_card(
-            "🔎",
-            "Integrity Verification",
-            "Use SHA-256 hashing to compare registered evidence.",
-            "Under development"
-        )
-
-    with col5:
-        show_feature_card(
-            "⚖️",
-            "Pakistani Legal Assistant",
-            "Understand Pakistani cybercrime law using verified legal documents.",
-            "Under development"
-        )
-
-    with col6:
-        show_feature_card(
-            "📄",
-            "Documentation Reports",
-            "Prepare structured incident and evidence reports.",
-            "Under development"
-        )
-
-    st.subheader("Important Notice")
-
-    with st.container(border=True):
-
-        st.markdown("**Legal and Forensic Disclaimer**")
-
-        st.write(
-            "This document is an incident and digital evidence "
-            "organization report generated by EvidenceShield PK. "
-            "It is not an official forensic examination, "
-            "law-enforcement finding, legal opinion or guarantee "
-            "of evidentiary admissibility."
-        )
-
-        st.write(
-            "File-integrity verification reflects comparison with "
-            "the hash recorded when the file was initially registered "
-            "and does not establish authenticity before registration."
-        )
-
-    st.divider()
-
-    st.caption(
-        "EvidenceShield PK | Preserve. Verify. Document."
+    response = (
+        supabase.table("cases")
+        .insert(case_data)
+        .execute()
     )
 
-    st.caption(
-        "Built for responsible digital evidence documentation."
+    return response.data
+
+
+def get_user_cases(user_id):
+    """Get all cases belonging to the logged-in user."""
+
+    supabase = get_supabase_client()
+
+    response = (
+        supabase.table("cases")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .execute()
     )
 
-
-# --------------------------------------------------
-# CASE REFERENCE
-# --------------------------------------------------
-
-def generate_case_reference():
-
-    year = datetime.now(PAKISTAN_TZ).year
-
-    unique_part = uuid.uuid4().hex[:6].upper()
-
-    return f"ESPK-{year}-{unique_part}"
+    return response.data or []
 
 
-# --------------------------------------------------
-# CREATE CASE
-# --------------------------------------------------
+def update_case(case_id, user_id, title, description, status):
+    """Update a case owned by the logged-in user."""
 
-def create_case(user):
+    supabase = get_supabase_client()
 
-    # A new generation produces completely fresh widgets
-    # after a successful case submission.
-    generation = st.session_state.get(
-        "case_form_generation", 0
-    )
-
-    st.subheader("Create New Incident Case")
-
-    st.write(
-        "Enter the basic information about the cybercrime incident. "
-        "You can update the case details later."
-    )
-
-    case_reference = generate_case_reference()
-
-    st.caption(
-        f"Generated Case Reference: **{case_reference}**"
-    )
-
-    with st.form(
-        f"create_case_form_{generation}"
-    ):
-
-        title = st.text_input(
-            "Case Title :red[*]",
-            placeholder="Example: Social media account impersonation",
-            key=f"case_title_{generation}"
-        )
-
-        incident_type = st.selectbox(
-            "Incident Type :red[*]",
-            [
-                "Online Fraud / Financial Scam",
-                "Cyber Harassment",
-                "Blackmail / Threats",
-                "Identity Theft / Impersonation",
-                "Unauthorized Account Access",
-                "Data Theft / Privacy Breach",
-                "Phishing",
-                "Other"
-            ],
-            key=f"case_type_{generation}"
-        )
-
-        description = st.text_area(
-            "Incident Description :red[*]",
-            placeholder="Describe what happened...",
-            height=130,
-            key=f"case_description_{generation}"
-        )
-
-        platform = st.text_input(
-            "Platform / Website (Optional)",
-            placeholder="Example: Facebook, WhatsApp, Website",
-            key=f"case_platform_{generation}"
-        )
-
-        st.write("**Incident Date and Time**")
-
-        date_col, time_col = st.columns(2)
-
-        with date_col:
-
-            incident_date = st.date_input(
-                "Incident Date :red[*]",
-                value=date.today(),
-                key=f"case_date_{generation}"
-            )
-
-        with time_col:
-
-            incident_time = st.time_input(
-                "Incident Time :red[*]",
-                value=time(12, 0),
-                key=f"case_time_{generation}"
-            )
-
-        st.caption(":red[*] Required field")
-
-        submit_case = st.form_submit_button(
-            "Create Case",
-            use_container_width=True
-        )
-
-    if submit_case:
-
-        if not title.strip():
-
-            st.warning("Please enter a case title.")
-
-        elif not description.strip():
-
-            st.warning(
-                "Please provide a brief incident description."
-            )
-
-        else:
-
-            try:
-
-                incident_datetime = datetime.combine(
-                    incident_date,
-                    incident_time,
-                    tzinfo=PAKISTAN_TZ
-                ).isoformat()
-
-                payload = {
-                    "user_id": user["id"],
-                    "case_reference": case_reference,
-                    "title": title.strip(),
-                    "incident_type": incident_type,
-                    "description": description.strip(),
-                    "incident_datetime": incident_datetime,
-                    "platform": platform.strip() or None,
-                    "status": "open"
-                }
-
-                supabase = get_supabase_client()
-
-                supabase.table("cases").insert(
-                    payload
-                ).execute()
-
-                # Increment generation to create a new empty form.
-                st.session_state[
-                    "case_form_generation"
-                ] = generation + 1
-
-                st.session_state["case_message"] = (
-                    f"Case {case_reference} created successfully."
-                )
-
-                st.rerun()
-
-            except Exception as error:
-
-                st.error(
-                    f"Case creation failed: {str(error)}"
-                )
-
-
-# --------------------------------------------------
-# RETRIEVE USER CASES
-# --------------------------------------------------
-
-def get_user_cases(user):
-
-    try:
-
-        supabase = get_supabase_client()
-
-        response = (
-            supabase.table("cases")
-            .select(
-                "id, case_reference, title, incident_type, "
-                "incident_datetime, status, created_at"
-            )
-            .eq("user_id", user["id"])
-            .order("created_at", desc=True)
-            .execute()
-        )
-
-        return response.data or []
-
-    except Exception as error:
-
-        st.error(
-            f"Unable to retrieve cases: {str(error)}"
-        )
-
-        return []
-
-
-# --------------------------------------------------
-# DISPLAY CASE LIST
-# --------------------------------------------------
-
-def show_case_list(cases):
-
-    st.subheader("Saved Incident Cases")
-
-    if not cases:
-
-        st.info(
-            "No cases have been registered yet. "
-            "Use Create New Case to add your first incident."
-        )
-
-        return
-
-    case_table = []
-
-    for case in cases:
-
-        case_table.append({
-            "Case Reference": case["case_reference"],
-            "Title": case["title"],
-            "Incident Type": case["incident_type"],
-            "Status": case["status"].replace("_", " ").title(),
-            "Incident Date": case["incident_datetime"]
+    response = (
+        supabase.table("cases")
+        .update({
+            "title": title.strip(),
+            "description": description.strip(),
+            "status": status,
         })
-
-    st.dataframe(
-        case_table,
-        use_container_width=True,
-        hide_index=True
+        .eq("id", case_id)
+        .eq("user_id", user_id)
+        .execute()
     )
 
+    return response.data
 
-# --------------------------------------------------
-# RETRIEVE INDIVIDUAL CASE
-# --------------------------------------------------
-
-def get_case_details(user, case_id):
-
-    try:
-
-        supabase = get_supabase_client()
-
-        response = (
-            supabase.table("cases")
-            .select("*")
-            .eq("id", case_id)
-            .eq("user_id", user["id"])
-            .maybe_single()
-            .execute()
-        )
-
-        return response.data
-
-    except Exception as error:
-
-        st.error(
-            f"Unable to retrieve the selected case: {str(error)}"
-        )
-
-        return None
-
-
-# --------------------------------------------------
-# UPDATE INDIVIDUAL CASE
-# --------------------------------------------------
-
-def show_case_details(user, case):
-
-    st.subheader("Case Details")
-
-    st.write(
-        f"**Case Reference:** {case['case_reference']}"
-    )
-
-    st.write(
-        f"**Created:** {case.get('created_at', 'Not available')}"
-    )
-
-    st.divider()
-
-    st.subheader("Update Case Information")
-
-    current_datetime = datetime.fromisoformat(
-        case["incident_datetime"].replace("Z", "+00:00")
-    )
-
-    if current_datetime.tzinfo is not None:
-
-        current_datetime = current_datetime.astimezone(
-            PAKISTAN_TZ
-        )
-
-    current_date = current_datetime.date()
-
-    current_time = current_datetime.time().replace(
-        tzinfo=None
-    )
-
-    incident_types = [
-        "Online Fraud / Financial Scam",
-        "Cyber Harassment",
-        "Blackmail / Threats",
-        "Identity Theft / Impersonation",
-        "Unauthorized Account Access",
-        "Data Theft / Privacy Breach",
-        "Phishing",
-        "Other"
-    ]
-
-    if case["incident_type"] in incident_types:
-        selected_type = case["incident_type"]
-    else:
-        selected_type = "Other"
-
-    statuses = [
-        "open",
-        "in_progress",
-        "closed"
-    ]
-
-    with st.form("update_case_form"):
-
-        title = st.text_input(
-            "Case Title :red[*]",
-            value=case["title"]
-        )
-
-        incident_type = st.selectbox(
-            "Incident Type :red[*]",
-            incident_types,
-            index=incident_types.index(selected_type)
-        )
-
-        description = st.text_area(
-            "Incident Description :red[*]",
-            value=case["description"] or "",
-            height=130
-        )
-
-        platform = st.text_input(
-            "Platform / Website (Optional)",
-            value=case.get("platform") or ""
-        )
-
-        st.write("**Incident Date and Time**")
-
-        date_col, time_col = st.columns(2)
-
-        with date_col:
-
-            incident_date = st.date_input(
-                "Incident Date :red[*]",
-                value=current_date
-            )
-
-        with time_col:
-
-            incident_time = st.time_input(
-                "Incident Time :red[*]",
-                value=current_time
-            )
-
-        status = st.selectbox(
-            "Case Status :red[*]",
-            statuses,
-            index=statuses.index(case["status"])
-        )
-
-        st.caption(":red[*] Required field")
-
-        update_button = st.form_submit_button(
-            "Save Changes",
-            use_container_width=True
-        )
-
-    if update_button:
-
-        if not title.strip():
-
-            st.warning("Case title cannot be empty.")
-
-        elif not description.strip():
-
-            st.warning(
-                "Incident description cannot be empty."
-            )
-
-        else:
-
-            try:
-
-                incident_datetime = datetime.combine(
-                    incident_date,
-                    incident_time,
-                    tzinfo=PAKISTAN_TZ
-                ).isoformat()
-
-                updated_data = {
-                    "title": title.strip(),
-                    "incident_type": incident_type,
-                    "description": description.strip(),
-                    "platform": platform.strip() or None,
-                    "incident_datetime": incident_datetime,
-                    "status": status,
-                    "updated_at": datetime.now(
-                        PAKISTAN_TZ
-                    ).isoformat()
-                }
-
-                supabase = get_supabase_client()
-
-                (
-                    supabase.table("cases")
-                    .update(updated_data)
-                    .eq("id", case["id"])
-                    .eq("user_id", user["id"])
-                    .execute()
-                )
-
-                st.session_state["case_message"] = (
-                    f"Case {case['case_reference']} updated successfully."
-                )
-
-                st.rerun()
-
-            except Exception as error:
-
-                st.error(
-                    f"Case update failed: {str(error)}"
-                )
-
-
-# --------------------------------------------------
-# CASE MANAGEMENT PAGE
-# --------------------------------------------------
 
 def show_case_management(user):
+    """Display case creation, listing and updating."""
 
-    st.title("📁 Case Management")
+    st.title("Case Management")
+    st.caption("Create and manage your cyber incident records.")
 
-    st.write(
-        "Create, organize and manage your cybercrime incident records."
+    tab_create, tab_view = st.tabs(
+        ["Create New Case", "View and Manage Cases"]
     )
 
-    if "case_message" in st.session_state:
+    with tab_create:
+        st.subheader("Create a new incident case")
 
-        st.success(
-            st.session_state.pop("case_message")
-        )
-
-    create_tab, view_tab = st.tabs(
-        ["Create New Case", "View Existing Cases"]
-    )
-
-    with create_tab:
-
-        create_case(user)
-
-    with view_tab:
-
-        cases = get_user_cases(user)
-
-        show_case_list(cases)
-
-        if cases:
-
-            st.divider()
-
-            st.subheader("Open an Individual Case")
-
-            case_options = {
-                (
-                    f"{case['case_reference']} — {case['title']}"
-                ): case["id"]
-                for case in cases
-            }
-
-            selected_label = st.selectbox(
-                "Select a case",
-                options=list(case_options.keys())
+        with st.form("create_case_form"):
+            title = st.text_input(
+                "Case title",
+                placeholder="Example: Suspicious social media account",
             )
 
-            selected_id = case_options[selected_label]
-
-            selected_case = get_case_details(
-                user,
-                selected_id
+            incident_type = st.selectbox(
+                "Incident type",
+                [
+                    "Online Harassment",
+                    "Cyberstalking",
+                    "Online Fraud",
+                    "Identity Theft",
+                    "Phishing",
+                    "Blackmail / Extortion",
+                    "Unauthorized Account Access",
+                    "Data Breach",
+                    "Other",
+                ],
             )
 
-            if selected_case:
+            description = st.text_area(
+                "Incident description",
+                placeholder="Describe what happened.",
+            )
 
-                show_case_details(
-                    user,
-                    selected_case
+            incident_date = st.date_input(
+                "Incident date",
+            )
+
+            incident_time = st.time_input(
+                "Approximate incident time",
+            )
+
+            platform = st.text_input(
+                "Platform or website",
+                placeholder="Example: Facebook, WhatsApp, Instagram",
+            )
+
+            submitted = st.form_submit_button(
+                "Create Case",
+                type="primary",
+            )
+
+        if submitted:
+            if not title.strip():
+                st.error("Please enter a case title.")
+
+            elif not description.strip():
+                st.error("Please enter an incident description.")
+
+            else:
+                try:
+                    incident_datetime = (
+                        f"{incident_date.isoformat()} "
+                        f"{incident_time.isoformat()}"
+                    )
+
+                    create_case(
+                        user_id=user["id"],
+                        title=title,
+                        incident_type=incident_type,
+                        description=description,
+                        incident_datetime=incident_datetime,
+                        platform=platform,
+                    )
+
+                    st.success("Case created successfully.")
+                    st.rerun()
+
+                except Exception as error:
+                    st.error(f"Unable to create case: {error}")
+
+    with tab_view:
+        st.subheader("Your incident cases")
+
+        try:
+            cases = get_user_cases(user["id"])
+
+            if not cases:
+                st.info(
+                    "No cases found. Create your first case "
+                    "using the Create New Case tab."
                 )
 
+            else:
+                st.write(f"**Total cases: {len(cases)}**")
 
-# --------------------------------------------------
-# MAIN APPLICATION NAVIGATION
-# --------------------------------------------------
+                for case in cases:
+                    with st.expander(
+                        f"{case['case_reference']} — {case['title']}"
+                    ):
+                        st.write(
+                            f"**Incident type:** "
+                            f"{case.get('incident_type', 'Not specified')}"
+                        )
+
+                        st.write(
+                            f"**Incident date:** "
+                            f"{case.get('incident_datetime', 'Not specified')}"
+                        )
+
+                        st.write(
+                            f"**Platform:** "
+                            f"{case.get('platform') or 'Not specified'}"
+                        )
+
+                        st.write(
+                            f"**Created:** "
+                            f"{case.get('created_at', 'Not available')}"
+                        )
+
+                        st.write("**Current description**")
+                        st.write(case.get("description", ""))
+
+                        st.write(
+                            f"**Current status:** "
+                            f"{case.get('status', 'open')}"
+                        )
+
+                        with st.form(
+                            f"update_case_{case['id']}"
+                        ):
+                            updated_title = st.text_input(
+                                "Case title",
+                                value=case.get("title", ""),
+                                key=f"title_{case['id']}",
+                            )
+
+                            updated_description = st.text_area(
+                                "Description",
+                                value=case.get("description", ""),
+                                key=f"description_{case['id']}",
+                            )
+
+                            status_options = [
+                                "open",
+                                "in_progress",
+                                "closed",
+                            ]
+
+                            current_status = case.get("status", "open")
+
+                            status_index = (
+                                status_options.index(current_status)
+                                if current_status in status_options
+                                else 0
+                            )
+
+                            updated_status = st.selectbox(
+                                "Case status",
+                                status_options,
+                                index=status_index,
+                                key=f"status_{case['id']}",
+                            )
+
+                            update_submitted = st.form_submit_button(
+                                "Update Case"
+                            )
+
+                        if update_submitted:
+                            if not updated_title.strip():
+                                st.error("Case title cannot be empty.")
+
+                            elif not updated_description.strip():
+                                st.error("Description cannot be empty.")
+
+                            else:
+                                try:
+                                    update_case(
+                                        case_id=case["id"],
+                                        user_id=user["id"],
+                                        title=updated_title,
+                                        description=updated_description,
+                                        status=updated_status,
+                                    )
+
+                                    st.success("Case updated successfully.")
+                                    st.rerun()
+
+                                except Exception as error:
+                                    st.error(
+                                        f"Unable to update case: {error}"
+                                    )
+
+        except Exception as error:
+            st.error(f"Unable to retrieve cases: {error}")
+
+
+# ---------------------------------------------------------
+# DASHBOARD
+# ---------------------------------------------------------
+
+def show_dashboard(user):
+    """Display the main application dashboard."""
+
+    profile = get_user_profile(user)
+
+    full_name = (
+        profile.get("full_name")
+        or user.get("email")
+        or "User"
+    )
+
+    st.title("Dashboard")
+    st.subheader(f"Welcome, {full_name}")
+
+    st.write(
+        "EvidenceShield PK helps organize digital incident information "
+        "and preserve uploaded evidence records."
+    )
+
+    try:
+        cases = get_user_cases(user["id"])
+        total_cases = len(cases)
+
+        supabase = get_supabase_client()
+
+        evidence_response = (
+            supabase.table("evidence")
+            .select("id", count="exact")
+            .eq("user_id", user["id"])
+            .execute()
+        )
+
+        total_evidence = evidence_response.count or 0
+
+    except Exception:
+        total_cases = 0
+        total_evidence = 0
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric("Total Cases", total_cases)
+
+    with col2:
+        st.metric("Registered Evidence Files", total_evidence)
+
+    st.divider()
+
+    st.subheader("Application Modules")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.markdown("### 📁 Case Management")
+        st.write(
+            "Create cyber incident cases, review case information "
+            "and update case status."
+        )
+
+        if st.button(
+            "Open Case Management",
+            use_container_width=True,
+        ):
+            navigate_to("Case Management")
+            st.rerun()
+
+    with col2:
+        st.markdown("### 🔐 Evidence Vault")
+        st.write(
+            "Register digital evidence, record SHA-256 baselines "
+            "and retrieve stored evidence files."
+        )
+
+        if st.button(
+            "Open Evidence Vault",
+            use_container_width=True,
+        ):
+            navigate_to("Evidence Vault")
+            st.rerun()
+
+    st.divider()
+
+    st.subheader("Additional Modules")
+
+    col3, col4, col5 = st.columns(3)
+
+    with col3:
+        st.markdown("**Integrity Verification**")
+        st.caption("Planned module")
+
+    with col4:
+        st.markdown("**Incident Timeline**")
+        st.caption("Planned module")
+
+    with col5:
+        st.markdown("**Legal Assistant**")
+        st.caption("Planned module")
+
+
+# ---------------------------------------------------------
+# APPLICATION NAVIGATION
+# ---------------------------------------------------------
 
 def show_application(user):
 
-    full_name = get_user_profile(user)
+    profile = get_user_profile(user)
 
     with st.sidebar:
-
         st.title("🛡️ EvidenceShield PK")
 
-        st.divider()
-
-        st.subheader("Account")
-
-        st.markdown(f"**{full_name}**")
-
-        st.caption(user.get("email", ""))
+        st.caption(
+            profile.get("full_name")
+            or user.get("email", "")
+        )
 
         st.divider()
 
-        st.subheader("Navigation")
+        pages = [
+            "Dashboard",
+            "Case Management",
+            "Evidence Vault",
+        ]
+
+        current_page = st.session_state.get(
+            "navigation_page",
+            "Dashboard",
+        )
+
+        if current_page not in pages:
+            current_page = "Dashboard"
 
         selected_page = st.radio(
-            "Select a section",
-            [
-                "Dashboard",
-                "Case Management"
-            ],
-            label_visibility="collapsed"
+            "Navigation",
+            pages,
+            index=pages.index(current_page),
+            key="main_navigation",
         )
+
+        st.session_state["navigation_page"] = selected_page
 
         st.divider()
 
         if st.button(
             "Logout",
-            use_container_width=True
+            use_container_width=True,
         ):
-
             try:
-
                 logout_user()
+            finally:
+                st.session_state.pop("navigation_page", None)
+                st.session_state.pop("main_navigation", None)
                 st.rerun()
 
-            except Exception:
-
-                st.error("Logout failed. Please try again.")
-
-    show_header()
-
     if selected_page == "Dashboard":
-
         show_dashboard(user)
 
     elif selected_page == "Case Management":
-
         show_case_management(user)
 
+    elif selected_page == "Evidence Vault":
+        show_evidence_vault(user)
 
-# --------------------------------------------------
-# APPLICATION ENTRY POINT
-# --------------------------------------------------
+
+# ---------------------------------------------------------
+# MAIN
+# ---------------------------------------------------------
 
 def main():
 
     user = get_current_user()
 
     if user:
-
         show_application(user)
-
     else:
-
         show_authentication()
 
 
