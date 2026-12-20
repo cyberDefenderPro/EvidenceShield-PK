@@ -557,6 +557,7 @@ def show_dashboard(user):
             st.button(
                 "Open Integrity Verification",
                 key="dashboard_integrity_button",
+                type="primary",
                 use_container_width=True,
                 on_click=navigate_to,
                 args=("Integrity Verification",),
