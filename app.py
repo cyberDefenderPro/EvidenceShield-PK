@@ -11,6 +11,7 @@ from auth import (
 from config import get_supabase_client
 from evidence_vault import show_evidence_vault
 from incident_timeline import show_incident_timeline
+from integrity_verification import show_integrity_verification
 
 
 st.set_page_config(
@@ -629,21 +630,6 @@ def show_module_placeholder(title, description, planned_features):
     )
 
 
-def show_integrity_verification():
-    show_module_placeholder(
-        "🛡️ Integrity Verification",
-        "Verify whether a stored evidence file matches its original "
-        "registered SHA-256 baseline.",
-        [
-            "Select a registered evidence record.",
-            "Retrieve the original file from private storage.",
-            "Recalculate its SHA-256 hash.",
-            "Compare the calculated hash with the stored baseline.",
-            "Display MATCH, MISMATCH or VERIFICATION ERROR.",
-        ],
-    )
-
-
 def show_legal_assistant():
     show_module_placeholder(
         "⚖️ Pakistani Legal Assistant",
@@ -730,7 +716,7 @@ def show_application(user):
         show_incident_timeline(user)
 
     elif selected_page == "Integrity Verification":
-        show_integrity_verification()
+        show_integrity_verification(user)
 
     elif selected_page == "Pakistani Legal Assistant":
         show_legal_assistant()
