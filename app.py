@@ -1,5 +1,6 @@
 
 import streamlit as st
+import uuid
 
 from auth import (
     register_user,
@@ -23,12 +24,18 @@ st.set_page_config(
 # ---------------------------------------------------------
 
 def navigate_to(page):
+    """Update both navigation states before the next rerun."""
     st.session_state["navigation_page"] = page
+    st.session_state["main_navigation"] = page
 
+
+# ---------------------------------------------------------
+# BRANDING
+# ---------------------------------------------------------
 
 def show_branding():
     st.title("🛡️ EvidenceShield PK")
-    st.caption("Preserve. Verify. Document.")
+    st.caption("PRESERVE. VERIFY. DOCUMENT.")
 
 
 # ---------------------------------------------------------
@@ -54,10 +61,7 @@ def show_authentication():
 
         with st.form("login_form"):
             email = st.text_input("Email address")
-            password = st.text_input(
-                "Password",
-                type="password",
-            )
+            password = st.text_input("Password", type="password")
 
             submitted = st.form_submit_button(
                 "Login",
@@ -82,15 +86,18 @@ def show_authentication():
 
         with st.form("registration_form"):
             full_name = st.text_input("Full name")
+
             register_email = st.text_input(
                 "Email address",
                 key="register_email",
             )
+
             register_password = st.text_input(
                 "Password",
                 type="password",
                 key="register_password",
             )
+
             confirm_password = st.text_input(
                 "Confirm password",
                 type="password",
@@ -123,8 +130,7 @@ def show_authentication():
                     )
 
                     st.success(
-                        "Registration request completed. "
-                        "You can now log in."
+                        "Registration completed. You can now log in."
                     )
 
                 except Exception as error:
@@ -136,8 +142,6 @@ def show_authentication():
 # ---------------------------------------------------------
 
 def get_user_profile(user):
-    """Retrieve the logged-in user's profile."""
-
     try:
         supabase = get_supabase_client()
 
@@ -167,15 +171,9 @@ def create_case(
     incident_datetime,
     platform,
 ):
-    """Create a case for the logged-in user."""
-
     supabase = get_supabase_client()
 
-    import uuid
-
-    case_reference = (
-        "ESPK-" + uuid.uuid4().hex[:8].upper()
-    )
+    case_reference = "ESPK-" + uuid.uuid4().hex[:8].upper()
 
     case_data = {
         "user_id": user_id,
@@ -198,8 +196,6 @@ def create_case(
 
 
 def get_user_cases(user_id):
-    """Get all cases belonging to the logged-in user."""
-
     supabase = get_supabase_client()
 
     response = (
@@ -214,8 +210,6 @@ def get_user_cases(user_id):
 
 
 def update_case(case_id, user_id, title, description, status):
-    """Update a case owned by the logged-in user."""
-
     supabase = get_supabase_client()
 
     response = (
@@ -234,9 +228,7 @@ def update_case(case_id, user_id, title, description, status):
 
 
 def show_case_management(user):
-    """Display case creation, listing and updating."""
-
-    st.title("Case Management")
+    st.title("📁 Case Management")
     st.caption("Create and manage your cyber incident records.")
 
     tab_create, tab_view = st.tabs(
@@ -247,10 +239,7 @@ def show_case_management(user):
         st.subheader("Create a new incident case")
 
         with st.form("create_case_form"):
-            title = st.text_input(
-                "Case title",
-                placeholder="Example: Suspicious social media account",
-            )
+            title = st.text_input("Case title")
 
             incident_type = st.selectbox(
                 "Incident type",
@@ -267,23 +256,12 @@ def show_case_management(user):
                 ],
             )
 
-            description = st.text_area(
-                "Incident description",
-                placeholder="Describe what happened.",
-            )
+            description = st.text_area("Incident description")
 
-            incident_date = st.date_input(
-                "Incident date",
-            )
+            incident_date = st.date_input("Incident date")
+            incident_time = st.time_input("Approximate incident time")
 
-            incident_time = st.time_input(
-                "Approximate incident time",
-            )
-
-            platform = st.text_input(
-                "Platform or website",
-                placeholder="Example: Facebook, WhatsApp, Instagram",
-            )
+            platform = st.text_input("Platform or website")
 
             submitted = st.form_submit_button(
                 "Create Case",
@@ -305,12 +283,12 @@ def show_case_management(user):
                     )
 
                     create_case(
-                        user_id=user["id"],
-                        title=title,
-                        incident_type=incident_type,
-                        description=description,
-                        incident_datetime=incident_datetime,
-                        platform=platform,
+                        user["id"],
+                        title,
+                        incident_type,
+                        description,
+                        incident_datetime,
+                        platform,
                     )
 
                     st.success("Case created successfully.")
@@ -326,10 +304,7 @@ def show_case_management(user):
             cases = get_user_cases(user["id"])
 
             if not cases:
-                st.info(
-                    "No cases found. Create your first case "
-                    "using the Create New Case tab."
-                )
+                st.info("No cases found. Create your first case.")
 
             else:
                 st.write(f"**Total cases: {len(cases)}**")
@@ -353,22 +328,14 @@ def show_case_management(user):
                             f"{case.get('platform') or 'Not specified'}"
                         )
 
-                        st.write(
-                            f"**Created:** "
-                            f"{case.get('created_at', 'Not available')}"
-                        )
-
-                        st.write("**Current description**")
+                        st.write("**Description**")
                         st.write(case.get("description", ""))
 
                         st.write(
-                            f"**Current status:** "
-                            f"{case.get('status', 'open')}"
+                            f"**Current status:** {case.get('status', 'open')}"
                         )
 
-                        with st.form(
-                            f"update_case_{case['id']}"
-                        ):
+                        with st.form(f"update_case_{case['id']}"):
                             updated_title = st.text_input(
                                 "Case title",
                                 value=case.get("title", ""),
@@ -416,11 +383,11 @@ def show_case_management(user):
                             else:
                                 try:
                                     update_case(
-                                        case_id=case["id"],
-                                        user_id=user["id"],
-                                        title=updated_title,
-                                        description=updated_description,
-                                        status=updated_status,
+                                        case["id"],
+                                        user["id"],
+                                        updated_title,
+                                        updated_description,
+                                        updated_status,
                                     )
 
                                     st.success("Case updated successfully.")
@@ -440,8 +407,6 @@ def show_case_management(user):
 # ---------------------------------------------------------
 
 def show_dashboard(user):
-    """Display the main application dashboard."""
-
     profile = get_user_profile(user)
 
     full_name = (
@@ -454,10 +419,11 @@ def show_dashboard(user):
     st.subheader(f"Welcome, {full_name}")
 
     st.write(
-        "EvidenceShield PK helps organize digital incident information "
-        "and preserve uploaded evidence records."
+        "Manage your cyber incident records and digital evidence "
+        "from one place."
     )
 
+    # Dashboard statistics
     try:
         cases = get_user_cases(user["id"])
         total_cases = len(cases)
@@ -473,69 +439,65 @@ def show_dashboard(user):
 
         total_evidence = evidence_response.count or 0
 
-    except Exception:
+    except Exception as error:
+        st.warning(f"Some dashboard statistics could not be loaded: {error}")
         total_cases = 0
         total_evidence = 0
 
-    col1, col2 = st.columns(2)
+    st.divider()
 
-    with col1:
-        st.metric("Total Cases", total_cases)
+    metric1, metric2 = st.columns(2)
 
-    with col2:
+    with metric1:
+        st.metric("Total Incident Cases", total_cases)
+
+    with metric2:
         st.metric("Registered Evidence Files", total_evidence)
 
     st.divider()
 
     st.subheader("Application Modules")
+    st.caption("Select a module to continue.")
 
-    col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2, gap="large")
 
     with col1:
-        st.markdown("### 📁 Case Management")
-        st.write(
-            "Create cyber incident cases, review case information "
-            "and update case status."
-        )
+        with st.container(border=True):
+            st.markdown("### 📁 Case Management")
 
-        if st.button(
-            "Open Case Management",
-            use_container_width=True,
-        ):
-            navigate_to("Case Management")
-            st.rerun()
+            st.write(
+                "Create cyber incident cases, review incident details, "
+                "and manage case status."
+            )
+
+            st.write("")
+            st.button(
+                "Open Case Management",
+                key="dashboard_case_button",
+                type="primary",
+                use_container_width=True,
+                on_click=navigate_to,
+                args=("Case Management",),
+            )
 
     with col2:
-        st.markdown("### 🔐 Evidence Vault")
-        st.write(
-            "Register digital evidence, record SHA-256 baselines "
-            "and retrieve stored evidence files."
-        )
+        with st.container(border=True):
+            st.markdown("### 🔐 Evidence Vault")
 
-        if st.button(
-            "Open Evidence Vault",
-            use_container_width=True,
-        ):
-            navigate_to("Evidence Vault")
-            st.rerun()
+            st.write(
+                "Register digital evidence, record SHA-256 baselines, "
+                "and securely retrieve stored evidence files."
+            )
 
-    st.divider()
-
-    st.subheader("Additional Modules")
-
-    col3, col4, col5 = st.columns(3)
-
-    with col3:
-        st.markdown("**Integrity Verification**")
-        st.caption("Planned module")
-
-    with col4:
-        st.markdown("**Incident Timeline**")
-        st.caption("Planned module")
-
-    with col5:
-        st.markdown("**Legal Assistant**")
-        st.caption("Planned module")
+            st.write("")
+            st.button(
+                "Open Evidence Vault",
+                key="dashboard_evidence_button",
+                type="primary",
+                use_container_width=True,
+                on_click=navigate_to,
+                args=("Evidence Vault",),
+            )
 
 
 # ---------------------------------------------------------
@@ -545,6 +507,20 @@ def show_dashboard(user):
 def show_application(user):
 
     profile = get_user_profile(user)
+
+    pages = [
+        "Dashboard",
+        "Case Management",
+        "Evidence Vault",
+    ]
+
+    if st.session_state.get("navigation_page") not in pages:
+        st.session_state["navigation_page"] = "Dashboard"
+
+    if st.session_state.get("main_navigation") not in pages:
+        st.session_state["main_navigation"] = (
+            st.session_state["navigation_page"]
+        )
 
     with st.sidebar:
         st.title("🛡️ EvidenceShield PK")
@@ -556,24 +532,9 @@ def show_application(user):
 
         st.divider()
 
-        pages = [
-            "Dashboard",
-            "Case Management",
-            "Evidence Vault",
-        ]
-
-        current_page = st.session_state.get(
-            "navigation_page",
-            "Dashboard",
-        )
-
-        if current_page not in pages:
-            current_page = "Dashboard"
-
         selected_page = st.radio(
             "Navigation",
             pages,
-            index=pages.index(current_page),
             key="main_navigation",
         )
 
@@ -581,10 +542,7 @@ def show_application(user):
 
         st.divider()
 
-        if st.button(
-            "Logout",
-            use_container_width=True,
-        ):
+        if st.button("Logout", use_container_width=True):
             try:
                 logout_user()
             finally:
@@ -607,7 +565,6 @@ def show_application(user):
 # ---------------------------------------------------------
 
 def main():
-
     user = get_current_user()
 
     if user:
