@@ -24,13 +24,12 @@ st.set_page_config(
 
 
 # =========================================================
-# PROFESSIONAL LIGHT THEME
+# LIGHT PROFESSIONAL THEME
 # =========================================================
 
 st.markdown("""
 <style>
 
-/* Main background */
 .stApp {
     background-color: #F4F7FB;
     color: #1E293B;
@@ -52,9 +51,8 @@ h1, h2, h3, h4, h5 {
     font-weight: 700 !important;
 }
 
-/* General text */
+/* Normal text */
 p, li, label,
-.stMarkdown,
 [data-testid="stWidgetLabel"] {
     color: #334155 !important;
 }
@@ -75,14 +73,14 @@ p, li, label,
     color: #12345A !important;
 }
 
-/* Cards */
+/* Containers and cards */
 [data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #FFFFFF !important;
     border: 1px solid #DCE5F0 !important;
     border-radius: 12px !important;
 }
 
-/* Inputs */
+/* Input fields */
 .stTextInput input,
 .stTextArea textarea {
     background-color: #FFFFFF !important;
@@ -94,12 +92,6 @@ p, li, label,
 .stTextInput input::placeholder,
 .stTextArea textarea::placeholder {
     color: #94A3B8 !important;
-}
-
-/* Select boxes */
-.stSelectbox div[data-baseweb="select"] {
-    background-color: #FFFFFF !important;
-    color: #1E293B !important;
 }
 
 /* Buttons */
@@ -152,66 +144,6 @@ a {
     color: #155EEF !important;
 }
 
-/* Hero section */
-.hero {
-    background: linear-gradient(120deg, #12345A, #155EEF);
-    padding: 28px;
-    border-radius: 14px;
-    margin-bottom: 25px;
-}
-
-.hero h1 {
-    color: #FFFFFF !important;
-    margin-bottom: 8px;
-    font-size: 32px !important;
-}
-
-.hero .tagline {
-    color: #FFFFFF !important;
-    font-size: 19px;
-    font-weight: 700;
-}
-
-.hero .description {
-    color: #EAF2FF !important;
-    font-size: 15px;
-}
-
-/* Feature card descriptions */
-.feature-description {
-    color: #475569 !important;
-    font-size: 14px;
-}
-
-/* Footer */
-.footer {
-    text-align: center;
-    color: #64748B !important;
-    font-size: 13px;
-    padding: 20px 0;
-}
-
-/* Disclaimer */
-.disclaimer-box {
-    background-color: #FFF7E6;
-    border: 1px solid #F3D49B;
-    border-radius: 9px;
-    padding: 18px;
-    color: #754C00;
-}
-
-.disclaimer-box p {
-    color: #754C00 !important;
-    font-size: 13px;
-}
-
-/* Account name */
-.account-name {
-    color: #12345A !important;
-    font-weight: 700;
-    font-size: 16px;
-}
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -222,22 +154,16 @@ a {
 
 def show_header():
 
-    st.markdown("""
-    <div class="hero">
+    with st.container(border=True):
 
-        <h1>🛡️ EvidenceShield PK</h1>
+        st.title("🛡️ EvidenceShield PK")
 
-        <div class="tagline">
-            Preserve. Verify. Document.
-        </div>
+        st.markdown("**Preserve. Verify. Document.**")
 
-        <div class="description">
-            A digital evidence preservation and cybercrime
-            documentation platform for Pakistan.
-        </div>
-
-    </div>
-    """, unsafe_allow_html=True)
+        st.write(
+            "A digital evidence preservation and cybercrime "
+            "documentation platform for Pakistan."
+        )
 
 
 # =========================================================
@@ -248,7 +174,7 @@ def show_authentication():
 
     show_header()
 
-    st.markdown("## Welcome to EvidenceShield PK")
+    st.subheader("Welcome to EvidenceShield PK")
 
     st.write(
         "Create an account or log in to access your "
@@ -259,10 +185,7 @@ def show_authentication():
         ["Login", "Create Account"]
     )
 
-    # -----------------------------------------------------
     # LOGIN
-    # -----------------------------------------------------
-
     with login_tab:
 
         st.subheader("Login to your account")
@@ -321,10 +244,7 @@ def show_authentication():
                         "and account verification status."
                     )
 
-    # -----------------------------------------------------
     # REGISTRATION
-    # -----------------------------------------------------
-
     with register_tab:
 
         st.subheader("Create a new account")
@@ -425,7 +345,7 @@ def show_authentication():
 
 
 # =========================================================
-# RETRIEVE USER PROFILE FROM SUPABASE
+# RETRIEVE USER PROFILE
 # =========================================================
 
 def get_user_profile(user):
@@ -454,7 +374,6 @@ def get_user_profile(user):
 
     except Exception:
 
-        # Keep the dashboard accessible if profile retrieval fails.
         pass
 
     return full_name
@@ -468,7 +387,7 @@ def show_feature_card(icon, title, description, status):
 
     with st.container(border=True):
 
-        st.markdown(f"### {icon} {title}")
+        st.subheader(f"{icon} {title}")
 
         st.write(description)
 
@@ -483,28 +402,22 @@ def show_dashboard(user):
 
     full_name = get_user_profile(user)
 
-    # -----------------------------------------------------
     # SIDEBAR
-    # -----------------------------------------------------
-
     with st.sidebar:
 
-        st.markdown("## 🛡️ EvidenceShield PK")
+        st.title("🛡️ EvidenceShield PK")
 
         st.divider()
 
-        st.markdown("### Account")
+        st.subheader("Account")
 
-        st.markdown(
-            f'<div class="account-name">{full_name}</div>',
-            unsafe_allow_html=True
-        )
+        st.markdown(f"**{full_name}**")
 
         st.caption(user.get("email", ""))
 
         st.divider()
 
-        st.markdown("### Navigation")
+        st.subheader("Navigation")
 
         st.write("🏠 Dashboard")
         st.write("📁 Case Management")
@@ -530,13 +443,10 @@ def show_dashboard(user):
 
                 st.error("Logout failed. Please try again.")
 
-    # -----------------------------------------------------
     # MAIN DASHBOARD
-    # -----------------------------------------------------
-
     show_header()
 
-    st.markdown("## Dashboard")
+    st.title("Dashboard")
 
     st.write(
         f"Welcome, **{full_name}**. "
@@ -551,11 +461,8 @@ def show_dashboard(user):
         "report generation are still under development."
     )
 
-    # -----------------------------------------------------
     # PLATFORM MODULES
-    # -----------------------------------------------------
-
-    st.markdown("### Platform Modules")
+    st.subheader("Platform Modules")
 
     col1, col2, col3 = st.columns(3)
 
@@ -621,11 +528,8 @@ def show_dashboard(user):
             "Planned module"
         )
 
-    # -----------------------------------------------------
-    # LEGAL AND FORENSIC DISCLAIMER
-    # -----------------------------------------------------
-
-    st.markdown("### Important Notice")
+    # LEGAL DISCLAIMER
+    st.subheader("Important Notice")
 
     with st.container(border=True):
 
@@ -646,19 +550,15 @@ def show_dashboard(user):
             "before registration."
         )
 
-    # -----------------------------------------------------
     # FOOTER
-    # -----------------------------------------------------
-
     st.divider()
 
-    st.markdown(
-        "<div class='footer'>"
+    st.caption(
         "EvidenceShield PK | Preserve. Verify. Document."
-        "<br>"
+    )
+
+    st.caption(
         "Built for responsible digital evidence documentation."
-        "</div>",
-        unsafe_allow_html=True
     )
 
 
