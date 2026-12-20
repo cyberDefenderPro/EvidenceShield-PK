@@ -24,12 +24,13 @@ st.set_page_config(
 
 
 # =========================================================
-# LIGHT PROFESSIONAL THEME
+# PROFESSIONAL LIGHT THEME
 # =========================================================
 
 st.markdown("""
 <style>
 
+/* Main background */
 .stApp {
     background-color: #F4F7FB;
     color: #1E293B;
@@ -46,14 +47,12 @@ st.markdown("""
 }
 
 /* Headings */
-
 h1, h2, h3, h4, h5 {
     color: #12345A !important;
     font-weight: 700 !important;
 }
 
 /* General text */
-
 p, li, label,
 .stMarkdown,
 [data-testid="stWidgetLabel"] {
@@ -61,7 +60,6 @@ p, li, label,
 }
 
 /* Sidebar */
-
 [data-testid="stSidebar"] {
     background-color: #FFFFFF !important;
     border-right: 1px solid #E2E8F0;
@@ -78,15 +76,13 @@ p, li, label,
 }
 
 /* Cards */
-
 [data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #FFFFFF !important;
     border: 1px solid #DCE5F0 !important;
     border-radius: 12px !important;
 }
 
-/* Input fields */
-
+/* Inputs */
 .stTextInput input,
 .stTextArea textarea {
     background-color: #FFFFFF !important;
@@ -101,14 +97,12 @@ p, li, label,
 }
 
 /* Select boxes */
-
 .stSelectbox div[data-baseweb="select"] {
     background-color: #FFFFFF !important;
     color: #1E293B !important;
 }
 
 /* Buttons */
-
 .stButton button,
 .stFormSubmitButton button {
     background-color: #155EEF !important;
@@ -129,7 +123,6 @@ p, li, label,
 }
 
 /* Tabs */
-
 .stTabs [data-baseweb="tab-list"] {
     background-color: #EAF0F8;
     border-radius: 8px;
@@ -144,26 +137,22 @@ p, li, label,
     color: #155EEF !important;
 }
 
-/* Dividers */
-
-hr {
-    border-color: #DCE5F0 !important;
-}
-
 /* Alerts */
-
 [data-testid="stAlert"] {
     background-color: #FFFFFF !important;
 }
 
-/* Links */
+/* Dividers */
+hr {
+    border-color: #DCE5F0 !important;
+}
 
+/* Links */
 a {
     color: #155EEF !important;
 }
 
 /* Hero section */
-
 .hero {
     background: linear-gradient(120deg, #12345A, #155EEF);
     padding: 28px;
@@ -174,38 +163,53 @@ a {
 .hero h1 {
     color: #FFFFFF !important;
     margin-bottom: 8px;
+    font-size: 32px !important;
 }
 
-.hero p {
+.hero .tagline {
+    color: #FFFFFF !important;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.hero .description {
     color: #EAF2FF !important;
-    font-size: 16px;
+    font-size: 15px;
 }
 
-/* Feature descriptions */
-
+/* Feature card descriptions */
 .feature-description {
     color: #475569 !important;
     font-size: 14px;
 }
 
-/* Disclaimer */
-
-.disclaimer {
-    background-color: #FFF7E6;
-    border: 1px solid #F3D49B;
-    border-radius: 9px;
-    padding: 15px;
-    color: #754C00 !important;
-    font-size: 13px;
-}
-
 /* Footer */
-
 .footer {
     text-align: center;
     color: #64748B !important;
     font-size: 13px;
     padding: 20px 0;
+}
+
+/* Disclaimer */
+.disclaimer-box {
+    background-color: #FFF7E6;
+    border: 1px solid #F3D49B;
+    border-radius: 9px;
+    padding: 18px;
+    color: #754C00;
+}
+
+.disclaimer-box p {
+    color: #754C00 !important;
+    font-size: 13px;
+}
+
+/* Account name */
+.account-name {
+    color: #12345A !important;
+    font-weight: 700;
+    font-size: 16px;
 }
 
 </style>
@@ -220,20 +224,24 @@ def show_header():
 
     st.markdown("""
     <div class="hero">
+
         <h1>🛡️ EvidenceShield PK</h1>
 
-        <p>
+        <div class="tagline">
             Preserve. Verify. Document.
-            <br>
-            A digital evidence preservation and
-            cybercrime documentation platform for Pakistan.
-        </p>
+        </div>
+
+        <div class="description">
+            A digital evidence preservation and cybercrime
+            documentation platform for Pakistan.
+        </div>
+
     </div>
     """, unsafe_allow_html=True)
 
 
 # =========================================================
-# AUTHENTICATION
+# AUTHENTICATION SCREEN
 # =========================================================
 
 def show_authentication():
@@ -297,7 +305,6 @@ def show_authentication():
                     if response.user and response.session:
 
                         st.success("Login successful!")
-
                         st.rerun()
 
                     else:
@@ -418,7 +425,7 @@ def show_authentication():
 
 
 # =========================================================
-# RETRIEVE USER PROFILE
+# RETRIEVE USER PROFILE FROM SUPABASE
 # =========================================================
 
 def get_user_profile(user):
@@ -447,14 +454,14 @@ def get_user_profile(user):
 
     except Exception:
 
-        # Keep the dashboard accessible if profile lookup fails.
+        # Keep the dashboard accessible if profile retrieval fails.
         pass
 
     return full_name
 
 
 # =========================================================
-# DASHBOARD FEATURE CARDS
+# FEATURE CARDS
 # =========================================================
 
 def show_feature_card(icon, title, description, status):
@@ -463,22 +470,17 @@ def show_feature_card(icon, title, description, status):
 
         st.markdown(f"### {icon} {title}")
 
-        st.markdown(
-            f'<p class="feature-description">'
-            f'{description}</p>',
-            unsafe_allow_html=True
-        )
+        st.write(description)
 
         st.caption(status)
 
 
 # =========================================================
-# MAIN DASHBOARD
+# DASHBOARD
 # =========================================================
 
 def show_dashboard(user):
 
-    # Retrieve full name from Supabase
     full_name = get_user_profile(user)
 
     # -----------------------------------------------------
@@ -493,7 +495,10 @@ def show_dashboard(user):
 
         st.markdown("### Account")
 
-        st.markdown(f"**{full_name}**")
+        st.markdown(
+            f'<div class="account-name">{full_name}</div>',
+            unsafe_allow_html=True
+        )
 
         st.caption(user.get("email", ""))
 
@@ -502,17 +507,11 @@ def show_dashboard(user):
         st.markdown("### Navigation")
 
         st.write("🏠 Dashboard")
-
         st.write("📁 Case Management")
-
         st.write("🔐 Evidence Vault")
-
         st.write("🕒 Incident Timeline")
-
         st.write("🔎 Integrity Verification")
-
         st.write("⚖️ Pakistani Legal Assistant")
-
         st.write("📄 Documentation Reports")
 
         st.divider()
@@ -525,9 +524,6 @@ def show_dashboard(user):
             try:
 
                 logout_user()
-
-                st.success("Logged out successfully.")
-
                 st.rerun()
 
             except Exception:
@@ -535,7 +531,7 @@ def show_dashboard(user):
                 st.error("Logout failed. Please try again.")
 
     # -----------------------------------------------------
-    # MAIN DASHBOARD CONTENT
+    # MAIN DASHBOARD
     # -----------------------------------------------------
 
     show_header()
@@ -611,7 +607,7 @@ def show_dashboard(user):
             "⚖️",
             "Pakistani Legal Assistant",
             "Understand relevant Pakistani cybercrime "
-            "law through a legal-document knowledge base.",
+            "law through a verified legal-document knowledge base.",
             "Planned module"
         )
 
@@ -631,41 +627,39 @@ def show_dashboard(user):
 
     st.markdown("### Important Notice")
 
-    st.markdown("""
-    <div class="disclaimer">
+    with st.container(border=True):
 
-        <strong>Legal and Forensic Disclaimer</strong>
-        <br><br>
+        st.markdown("**Legal and Forensic Disclaimer**")
 
-        This document is an incident and digital evidence
-        organization report generated by EvidenceShield PK.
-        It is not an official forensic examination,
-        law-enforcement finding, legal opinion or guarantee
-        of evidentiary admissibility.
+        st.write(
+            "This document is an incident and digital evidence "
+            "organization report generated by EvidenceShield PK. "
+            "It is not an official forensic examination, "
+            "law-enforcement finding, legal opinion or guarantee "
+            "of evidentiary admissibility."
+        )
 
-        File-integrity verification reflects comparison with
-        the hash recorded when the file was initially
-        registered and does not establish authenticity
-        before registration.
-
-    </div>
-    """, unsafe_allow_html=True)
+        st.write(
+            "File-integrity verification reflects comparison "
+            "with the hash recorded when the file was initially "
+            "registered and does not establish authenticity "
+            "before registration."
+        )
 
     # -----------------------------------------------------
     # FOOTER
     # -----------------------------------------------------
 
-    st.markdown("""
-    <div class="footer">
+    st.divider()
 
-        EvidenceShield PK | Preserve. Verify. Document.
-
-        <br>
-
-        Built for responsible digital evidence documentation.
-
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        "<div class='footer'>"
+        "EvidenceShield PK | Preserve. Verify. Document."
+        "<br>"
+        "Built for responsible digital evidence documentation."
+        "</div>",
+        unsafe_allow_html=True
+    )
 
 
 # =========================================================
