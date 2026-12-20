@@ -90,6 +90,16 @@ def show_incident_timeline(user):
 
     user_id = user["id"]
 
+    # Maintain a form version so successful submissions
+    # receive fresh widget keys and empty text fields.
+    if "timeline_form_version" not in st.session_state:
+        st.session_state["timeline_form_version"] = 0
+
+    if "timeline_success_message" in st.session_state:
+        st.success(st.session_state.pop("timeline_success_message"))
+
+    form_version = st.session_state["timeline_form_version"]
+
     try:
         cases = get_user_cases(user_id)
 
@@ -119,52 +129,66 @@ def show_incident_timeline(user):
 
     with tab_add:
         st.subheader("Record a new event")
+        st.caption("* Required fields")
 
-        with st.form("add_timeline_event_form"):
+        with st.form(
+            f"add_timeline_event_form_{form_version}"
+        ):
 
             selected_case = st.selectbox(
-                "Select associated case",
+                "Associated Case *",
                 options=list(case_options.keys()),
+                key=f"timeline_case_{form_version}",
             )
 
             event_title = st.text_input(
-                "Event title",
+                "Event Title *",
                 placeholder="Example: Suspicious message received",
+                key=f"timeline_title_{form_version}",
             )
 
             event_description = st.text_area(
-                "Event description",
+                "Event Description *",
                 placeholder="Describe what happened.",
+                key=f"timeline_description_{form_version}",
             )
 
             event_date = st.date_input(
-                "Event date",
+                "Event Date *",
+                key=f"timeline_date_{form_version}",
             )
 
             event_time = st.time_input(
-                "Event time",
+                "Event Time *",
+                key=f"timeline_time_{form_version}",
             )
 
             source = st.text_input(
-                "Source or reference",
+                "Source or Reference (Optional)",
                 placeholder=(
                     "Example: WhatsApp message, email, "
                     "phone call, user statement"
                 ),
+                key=f"timeline_source_{form_version}",
             )
 
             submitted = st.form_submit_button(
                 "Save Timeline Event",
                 type="primary",
+                use_container_width=True,
             )
 
         if submitted:
 
+            # Validate mandatory text fields.
             if not event_title.strip():
-                st.error("Please enter an event title.")
+                st.error("Event Title is required.")
 
             elif not event_description.strip():
-                st.error("Please enter an event description.")
+                st.error("Event Description is required.")
+
+            elif not selected_case:
+                st.error("Please select an associated case.")
 
             else:
                 try:
@@ -173,7 +197,7 @@ def show_incident_timeline(user):
                         event_time,
                     ).isoformat()
 
-                    add_timeline_event(
+                    result = add_timeline_event(
                         user_id=user_id,
                         case_id=case_options[selected_case],
                         event_title=event_title,
@@ -182,8 +206,21 @@ def show_incident_timeline(user):
                         source=source,
                     )
 
-                    st.success("Timeline event saved successfully.")
-                    st.rerun()
+                    if result:
+                        st.session_state["timeline_success_message"] = (
+                            "Timeline event added successfully!"
+                        )
+
+                        # Generate fresh widget keys to clear the form.
+                        st.session_state["timeline_form_version"] += 1
+
+                        st.rerun()
+
+                    else:
+                        st.error(
+                            "The database did not confirm the event "
+                            "registration. Please check the records."
+                        )
 
                 except Exception as error:
                     st.error(
@@ -245,7 +282,8 @@ def show_incident_timeline(user):
                     with st.container(border=True):
 
                         st.markdown(
-                            f"### {index}. {event.get('event_title', 'Untitled event')}"
+                            f"### {index}. "
+                            f"{event.get('event_title', 'Untitled event')}"
                         )
 
                         st.caption(
