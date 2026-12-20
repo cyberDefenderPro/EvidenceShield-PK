@@ -1,16 +1,3 @@
 
-streamlit
-supabase
-python-dotenv
-groq
-sentence-transformers
-faiss-cpu
-numpy
-pandas
-reportlab
-pypdf
-python-docx
-Pillow
-python-multipart
-requests
-pytest
+streamlit>=1.40,<2.0
+supabase>=2.0,<3.0
