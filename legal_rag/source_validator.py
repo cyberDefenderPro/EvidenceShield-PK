@@ -2,10 +2,8 @@
 """
 Source eligibility checks for EvidenceShield PK.
 
-A document must have verified identity, legal status,
-and explicit approval before it can be used for answers.
+Current and historical documents follow separate approval paths.
 """
-
 
 APPROVED_CURRENT_STATUSES = {
     "in_force",
@@ -22,20 +20,16 @@ APPROVED_HISTORICAL_STATUSES = {
 
 def is_eligible_source(document, include_historical=False):
     """
-    Determine whether a document is eligible for retrieval.
+    Check whether a document is approved for retrieval.
 
     Current mode:
-        Only approved, verified current legal documents.
+        Requires current retrieval approval.
 
     Historical mode:
-        Only explicitly approved and verified historical
-        documents marked historical_only=True.
+        Requires separate historical retrieval approval.
     """
 
     if not isinstance(document, dict):
-        return False
-
-    if document.get("approved_for_default_retrieval") is not True:
         return False
 
     if document.get("legal_status_verified") is not True:
@@ -58,6 +52,9 @@ def is_eligible_source(document, include_historical=False):
 
         return legal_status in APPROVED_HISTORICAL_STATUSES
 
+    if document.get("approved_for_default_retrieval") is not True:
+        return False
+
     if document.get("is_historical_only") is True:
         return False
 
@@ -68,9 +65,7 @@ def filter_eligible_sources(
     documents,
     include_historical=False,
 ):
-    """
-    Return only documents eligible for the requested mode.
-    """
+    """Return documents eligible for the requested retrieval mode."""
 
     if not isinstance(documents, list):
         return []
@@ -85,10 +80,11 @@ def filter_eligible_sources(
     ]
 
 
-def get_source_status_message(document):
-    """
-    Return a human-readable explanation of source eligibility.
-    """
+def get_source_status_message(
+    document,
+    include_historical=False,
+):
+    """Explain why a document is or is not eligible."""
 
     if not isinstance(document, dict):
         return "Invalid document metadata."
@@ -99,13 +95,30 @@ def get_source_status_message(document):
     if document.get("legal_status_verified") is not True:
         return "Legal status has not been verified."
 
+    legal_status = str(
+        document.get("legal_status", "")
+    ).strip().lower()
+
+    if include_historical:
+
+        if document.get("approved_for_historical_retrieval") is not True:
+            return "Document has not been approved for historical retrieval."
+
+        if document.get("is_historical_only") is not True:
+            return "Document is not classified as historical-only."
+
+        if legal_status not in APPROVED_HISTORICAL_STATUSES:
+            return "Document does not have an approved historical legal status."
+
+        return "Eligible for historical retrieval only."
+
     if document.get("is_historical_only") is True:
-        return "Historical document; not eligible as current law."
+        return "Historical document; excluded from current-law retrieval."
 
     if document.get("approved_for_default_retrieval") is not True:
         return "Document has not been approved for current retrieval."
 
-    if document.get("legal_status", "").lower() not in APPROVED_CURRENT_STATUSES:
+    if legal_status not in APPROVED_CURRENT_STATUSES:
         return "Document is not marked as verified current legislation."
 
     return "Eligible for current retrieval."
