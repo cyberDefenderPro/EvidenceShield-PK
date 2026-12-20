@@ -1,124 +1,270 @@
 
 import streamlit as st
 
-from config import get_supabase_client
 from auth import (
     register_user,
     login_user,
     logout_user,
-    get_current_user
+    get_current_user,
 )
 
 
-# =====================================================
+# =========================================================
 # PAGE CONFIGURATION
-# =====================================================
+# =========================================================
 
 st.set_page_config(
     page_title="EvidenceShield PK",
     page_icon="🛡️",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 
-# =====================================================
-# STYLING
-# =====================================================
+# =========================================================
+# LIGHT THEME - CUSTOM CSS
+# =========================================================
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #0b1220;
-        color: #e5eaf2;
-    }
 
-    [data-testid="stSidebar"] {
-        background-color: #111c2e;
-        border-right: 1px solid #26354a;
-    }
+/* Application background */
+.stApp {
+    background-color: #F4F7FB;
+    color: #1E293B;
+}
 
-    .main-title {
-        font-size: 2.5rem;
-        font-weight: 750;
-        color: #f1f5f9;
-        margin-bottom: 0;
-    }
+/* Main content area */
+[data-testid="stMain"] {
+    background-color: #F4F7FB;
+}
 
-    .subtitle {
-        color: #a9b8ca;
-        font-size: 1.05rem;
-        margin-top: 5px;
-    }
+.main .block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1200px;
+}
 
-    .section-card {
-        background: #142238;
-        border: 1px solid #293b54;
-        border-radius: 12px;
-        padding: 20px;
-        min-height: 145px;
-    }
+/* All headings */
+h1, h2, h3, h4, h5 {
+    color: #12345A !important;
+    font-weight: 700 !important;
+}
 
-    .section-card h3 {
-        color: #e8f0fa;
-        margin-top: 0;
-    }
+/* General text */
+p, li, label,
+.stMarkdown,
+[data-testid="stWidgetLabel"] {
+    color: #334155 !important;
+}
 
-    .section-card p {
-        color: #a9b8ca;
-        font-size: 0.93rem;
-    }
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background-color: #FFFFFF !important;
+    border-right: 1px solid #E2E8F0;
+}
 
-    .status {
-        color: #67d5c0;
-        font-weight: 600;
-    }
+[data-testid="stSidebar"] * {
+    color: #1E293B !important;
+}
 
-    footer {
-        visibility: hidden;
-    }
+/* Sidebar heading */
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3 {
+    color: #12345A !important;
+}
+
+/* Cards and bordered containers */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #DCE5F0 !important;
+    border-radius: 12px !important;
+}
+
+/* Input fields */
+.stTextInput input,
+.stTextArea textarea {
+    background-color: #FFFFFF !important;
+    color: #1E293B !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 7px !important;
+}
+
+/* Input placeholders */
+.stTextInput input::placeholder,
+.stTextArea textarea::placeholder {
+    color: #94A3B8 !important;
+}
+
+/* Select boxes */
+.stSelectbox div[data-baseweb="select"] {
+    background-color: #FFFFFF !important;
+    color: #1E293B !important;
+}
+
+/* Buttons */
+.stButton button {
+    background-color: #155EEF !important;
+    color: #FFFFFF !important;
+    border: none !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    padding: 0.5rem 1rem !important;
+}
+
+.stButton button p {
+    color: #FFFFFF !important;
+}
+
+.stButton button:hover {
+    background-color: #1047B8 !important;
+}
+
+/* Form submit buttons */
+.stFormSubmitButton button {
+    background-color: #155EEF !important;
+    color: #FFFFFF !important;
+    border-radius: 8px !important;
+}
+
+.stFormSubmitButton button p {
+    color: #FFFFFF !important;
+}
+
+/* Tabs */
+.stTabs [data-baseweb="tab-list"] {
+    background-color: #EAF0F8;
+    border-radius: 8px;
+    gap: 8px;
+}
+
+.stTabs [data-baseweb="tab"] {
+    color: #334155 !important;
+}
+
+.stTabs [aria-selected="true"] {
+    color: #155EEF !important;
+}
+
+/* Dividers */
+hr {
+    border-color: #DCE5F0 !important;
+}
+
+/* Alerts */
+[data-testid="stAlert"] {
+    background-color: #FFFFFF !important;
+}
+
+/* Links */
+a {
+    color: #155EEF !important;
+}
+
+/* Footer */
+.footer {
+    text-align: center;
+    color: #64748B !important;
+    font-size: 13px;
+    padding: 20px 0;
+}
+
+/* Hero section */
+.hero {
+    background: linear-gradient(120deg, #12345A, #155EEF);
+    padding: 28px;
+    border-radius: 14px;
+    color: white !important;
+    margin-bottom: 25px;
+}
+
+.hero h1 {
+    color: white !important;
+    margin-bottom: 8px;
+}
+
+.hero p {
+    color: #EAF2FF !important;
+    font-size: 16px;
+}
+
+/* Feature card text */
+.feature-title {
+    color: #12345A !important;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.feature-description {
+    color: #475569 !important;
+    font-size: 14px;
+}
+
+/* Disclaimer */
+.disclaimer {
+    background-color: #FFF7E6;
+    border: 1px solid #F3D49B;
+    border-radius: 9px;
+    padding: 15px;
+    color: #754C00 !important;
+    font-size: 13px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
 
-# =====================================================
-# AUTHENTICATION INTERFACE
-# =====================================================
+# =========================================================
+# APPLICATION HEADER
+# =========================================================
+
+def show_header():
+
+    st.markdown("""
+    <div class="hero">
+        <h1>🛡️ EvidenceShield PK</h1>
+        <p>
+            Preserve. Verify. Document.
+            <br>
+            A digital evidence preservation and
+            cybercrime documentation platform for Pakistan.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# =========================================================
+# AUTHENTICATION SCREEN
+# =========================================================
 
 def show_authentication():
 
-    st.markdown(
-        '<div class="main-title">🛡️ EvidenceShield PK</div>',
-        unsafe_allow_html=True
-    )
+    show_header()
 
-    st.markdown(
-        '<div class="subtitle">Digital Evidence Preservation & Cybercrime Documentation</div>',
-        unsafe_allow_html=True
-    )
+    st.markdown("## Welcome to EvidenceShield PK")
 
-    st.write("")
-
-    st.info(
-        "Please sign in to access your evidence documentation workspace."
+    st.write(
+        "Create an account or log in to access your "
+        "digital incident documentation dashboard."
     )
 
     login_tab, register_tab = st.tabs(
         ["Login", "Create Account"]
     )
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # LOGIN
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     with login_tab:
 
-        st.subheader("Welcome Back")
+        st.subheader("Login to your account")
 
         with st.form("login_form"):
 
             email = st.text_input(
-                "Email Address",
+                "Email address",
                 placeholder="Enter your email"
             )
 
@@ -138,55 +284,66 @@ def show_authentication():
             if not email.strip() or not password:
 
                 st.warning(
-                    "Please enter your email and password."
+                    "Please enter both email and password."
                 )
 
             else:
 
                 try:
 
-                    with st.spinner("Signing in..."):
+                    response = login_user(
+                        email.strip(),
+                        password
+                    )
 
-                        login_user(email, password)
+                    if response.user and response.session:
 
-                    st.success("Login successful.")
-                    st.rerun()
+                        st.success("Login successful!")
+
+                        st.rerun()
+
+                    else:
+
+                        st.error(
+                            "Login could not be completed. "
+                            "Please check your credentials."
+                        )
 
                 except Exception:
 
                     st.error(
-                        "Login failed. Check your credentials "
-                        "and confirm your email address."
+                        "Login failed. Please check your "
+                        "email, password and account verification."
                     )
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # REGISTRATION
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     with register_tab:
 
-        st.subheader("Create Your Account")
+        st.subheader("Create a new account")
 
         with st.form("registration_form"):
 
             full_name = st.text_input(
-                "Full Name",
+                "Full name",
                 placeholder="Enter your full name"
             )
 
             email = st.text_input(
-                "Email Address",
+                "Email address",
                 placeholder="Enter your email"
             )
 
             password = st.text_input(
-                "Password",
+                "Create password",
                 type="password",
-                placeholder="Create a password"
+                placeholder="Minimum 8 characters"
             )
 
             confirm_password = st.text_input(
-                "Confirm Password",
+                "Confirm password",
                 type="password",
                 placeholder="Re-enter your password"
             )
@@ -198,11 +355,13 @@ def show_authentication():
 
         if register_button:
 
-            if not full_name.strip() or not email.strip():
+            if not full_name.strip():
 
-                st.warning(
-                    "Please complete all required fields."
-                )
+                st.warning("Please enter your full name.")
+
+            elif not email.strip():
+
+                st.warning("Please enter your email address.")
 
             elif len(password) < 8:
 
@@ -212,19 +371,17 @@ def show_authentication():
 
             elif password != confirm_password:
 
-                st.error("Passwords do not match.")
+                st.warning("Passwords do not match.")
 
             else:
 
                 try:
 
-                    with st.spinner("Creating your account..."):
-
-                        response = register_user(
-                            email,
-                            password,
-                            full_name
-                        )
+                    response = register_user(
+                        email.strip(),
+                        password,
+                        full_name.strip()
+                    )
 
                     if response.user and response.session:
 
@@ -234,7 +391,7 @@ def show_authentication():
                         }
 
                         st.success(
-                            "Account created successfully."
+                            "Account created successfully!"
                         )
 
                         st.rerun()
@@ -242,229 +399,235 @@ def show_authentication():
                     elif response.user:
 
                         st.success(
-                            "Your account has been created. "
-                            "Please check your email and click the "
-                            "verification link before logging in."
+                            "Registration successful! "
+                            "Please check your email and verify "
+                            "your account before logging in."
                         )
 
                     else:
 
                         st.error(
-                            "Account creation could not be completed."
+                            "Registration could not be completed."
                         )
 
                 except Exception:
 
                     st.error(
-                        "Registration failed. The email may already "
-                        "be registered, or Supabase configuration "
-                        "may need checking."
+                        "Registration failed. The email may "
+                        "already be registered, or the password "
+                        "may not meet your authentication settings."
                     )
 
-    st.divider()
 
-    st.caption(
-        "EvidenceShield PK | Preserve. Verify. Document."
+# =========================================================
+# DASHBOARD FEATURE CARDS
+# =========================================================
+
+def show_feature_card(icon, title, description, status):
+
+    with st.container(border=True):
+
+        st.markdown(
+            f"### {icon} {title}"
+        )
+
+        st.markdown(
+            f'<p class="feature-description">'
+            f'{description}</p>',
+            unsafe_allow_html=True
+        )
+
+        st.caption(status)
+
+
+# =========================================================
+# MAIN DASHBOARD
+# =========================================================
+
+def show_dashboard(user):
+
+    # Sidebar
+    with st.sidebar:
+
+        st.markdown("## 🛡️ EvidenceShield PK")
+
+        st.divider()
+
+        st.markdown("### Account")
+
+        st.write(
+            user.get("email", "User")
+        )
+
+        st.divider()
+
+        st.markdown("### Navigation")
+
+        st.write("🏠 Dashboard")
+
+        st.write("📁 Case Management")
+
+        st.write("🔐 Evidence Vault")
+
+        st.write("🕒 Incident Timeline")
+
+        st.write("🔎 Integrity Verification")
+
+        st.write("⚖️ Pakistani Legal Assistant")
+
+        st.write("📄 Documentation Reports")
+
+        st.divider()
+
+        if st.button(
+            "Logout",
+            use_container_width=True
+        ):
+
+            try:
+
+                logout_user()
+
+                st.success("Logged out successfully.")
+
+                st.rerun()
+
+            except Exception:
+
+                st.error(
+                    "Logout failed. Please try again."
+                )
+
+    # Main content
+    show_header()
+
+    st.markdown("## Dashboard")
+
+    st.write(
+        "Welcome to your digital incident and evidence "
+        "documentation workspace."
     )
 
-
-# =====================================================
-# AUTHENTICATION CHECK
-# =====================================================
-
-current_user = get_current_user()
-
-if not current_user:
-
-    show_authentication()
-    st.stop()
-
-
-# =====================================================
-# SIDEBAR
-# =====================================================
-
-with st.sidebar:
-
-    st.markdown("# 🛡️ EvidenceShield PK")
-
-    st.caption("Preserve. Verify. Document.")
-
-    st.divider()
-
-    st.markdown("### Application")
-
-    st.markdown("**Dashboard**")
-
-    st.caption(
-        "Additional workspaces will be introduced "
-        "as their functionality is implemented."
+    st.info(
+        "Your account is connected. The dashboard currently "
+        "provides the application interface and authentication. "
+        "Evidence management, case records, AI assistance and "
+        "report generation are still under development."
     )
 
-    st.divider()
+    # Feature cards
+    st.markdown("### Platform Modules")
 
-    st.markdown("### Account")
+    col1, col2, col3 = st.columns(3)
 
-    st.caption(
-        current_user.get("email", "Authenticated user")
-    )
+    with col1:
 
-    if st.button(
-        "Logout",
-        use_container_width=True
-    ):
+        show_feature_card(
+            "📁",
+            "Case Management",
+            "Organize cybercrime incidents and maintain "
+            "case-related information.",
+            "Planned module"
+        )
 
-        try:
+    with col2:
 
-            logout_user()
-            st.success("You have been logged out.")
-            st.rerun()
+        show_feature_card(
+            "🔐",
+            "Evidence Vault",
+            "Store and organize digital evidence files "
+            "using private storage.",
+            "Planned module"
+        )
 
-        except Exception:
+    with col3:
 
-            st.error(
-                "Logout failed. Please try again."
-            )
+        show_feature_card(
+            "🕒",
+            "Incident Timeline",
+            "Document incident events and organize "
+            "them chronologically.",
+            "Planned module"
+        )
 
-    st.divider()
+    col4, col5, col6 = st.columns(3)
 
-    st.markdown("**Environment**")
+    with col4:
 
-    st.success("Development version")
+        show_feature_card(
+            "🔎",
+            "Integrity Verification",
+            "Use SHA-256 hashing to compare registered "
+            "evidence against its recorded baseline.",
+            "Planned module"
+        )
 
-    st.caption("Synthetic demonstration environment")
+    with col5:
 
+        show_feature_card(
+            "⚖️",
+            "Pakistani Legal Assistant",
+            "Understand relevant Pakistani cybercrime "
+            "law through a legal-document knowledge base.",
+            "Planned module"
+        )
 
-# =====================================================
-# DASHBOARD
-# =====================================================
+    with col6:
 
-st.markdown(
-    '<div class="main-title">EvidenceShield PK</div>',
-    unsafe_allow_html=True
-)
+        show_feature_card(
+            "📄",
+            "Documentation Reports",
+            "Prepare structured digital incident and "
+            "evidence documentation reports.",
+            "Planned module"
+        )
 
-st.markdown(
-    '<div class="subtitle">Digital Evidence Preservation & Cybercrime Documentation</div>',
-    unsafe_allow_html=True
-)
-
-st.write("")
-
-st.info(
-    "DEVELOPMENT BUILD — Authentication interface and database "
-    "foundation have been prepared. Evidence processing, AI services "
-    "and report generation are still under development."
-)
-
-st.markdown(
-    "## Welcome to your evidence documentation workspace"
-)
-
-st.write(
-    "EvidenceShield PK is designed to help users organize cybercrime "
-    "incident information, register digital evidence, verify file "
-    "integrity and prepare structured incident documentation."
-)
-
-
-# =====================================================
-# PLANNED CAPABILITIES
-# =====================================================
-
-st.markdown("## Planned capabilities")
-
-col1, col2 = st.columns(2, gap="large")
-
-with col1:
+    # Security notice
+    st.markdown("### Important Notice")
 
     st.markdown("""
-    <div class="section-card">
-        <h3>📁 Case Management</h3>
-        <p>Organize incident records, case details and relevant information.</p>
+    <div class="disclaimer">
+        <strong>Legal and Forensic Disclaimer</strong><br><br>
+
+        This document is an incident and digital evidence
+        organization report generated by EvidenceShield PK.
+        It is not an official forensic examination,
+        law-enforcement finding, legal opinion or guarantee
+        of evidentiary admissibility.
+
+        File-integrity verification reflects comparison with
+        the hash recorded when the file was initially
+        registered and does not establish authenticity
+        before registration.
     </div>
     """, unsafe_allow_html=True)
 
-    st.write("")
-
     st.markdown("""
-    <div class="section-card">
-        <h3>🔐 Evidence Vault</h3>
-        <p>Register digital evidence and store files using controlled storage.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.write("")
-
-    st.markdown("""
-    <div class="section-card">
-        <h3>🕒 Incident Timeline</h3>
-        <p>Arrange incident events in a structured chronological record.</p>
+    <div class="footer">
+        EvidenceShield PK | Preserve. Verify. Document.
+        <br>
+        Built for responsible digital evidence documentation.
     </div>
     """, unsafe_allow_html=True)
 
 
-with col2:
+# =========================================================
+# APPLICATION ENTRY POINT
+# =========================================================
 
-    st.markdown("""
-    <div class="section-card">
-        <h3>🧮 Integrity Verification</h3>
-        <p>Compare SHA-256 hashes against registered evidence baselines.</p>
-    </div>
-    """, unsafe_allow_html=True)
+def main():
 
-    st.write("")
+    user = get_current_user()
 
-    st.markdown("""
-    <div class="section-card">
-        <h3>⚖️ Pakistani Legal Assistant</h3>
-        <p>Retrieve relevant passages from a verified Pakistani legal knowledge base.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    if user:
 
-    st.write("")
+        show_dashboard(user)
 
-    st.markdown("""
-    <div class="section-card">
-        <h3>📄 Documentation Reports</h3>
-        <p>Generate structured digital incident and evidence documentation reports.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    else:
+
+        show_authentication()
 
 
-# =====================================================
-# DEVELOPMENT STATUS
-# =====================================================
+if __name__ == "__main__":
 
-st.divider()
-
-st.markdown("## Development status")
-
-st.markdown(
-    '<span class="status">●</span> Authentication interface prepared',
-    unsafe_allow_html=True
-)
-
-st.caption(
-    "Live authentication and other integrations must be tested "
-    "after application configuration."
-)
-
-st.divider()
-
-
-# =====================================================
-# LEGAL DISCLAIMER
-# =====================================================
-
-st.markdown("### Important notice")
-
-st.caption(
-    "EvidenceShield PK is an evidence organization and documentation aid. "
-    "It is not an official forensic examination, law-enforcement finding "
-    "or legal opinion, and it does not guarantee evidentiary admissibility."
-)
-
-st.caption(
-    "© EvidenceShield PK | Hackathon Development Build"
-)
+    main()
