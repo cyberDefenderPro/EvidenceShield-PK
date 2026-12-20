@@ -1,8 +1,18 @@
 
 import streamlit as st
-from config import get_supabase_client
-from auth import register_user, login_user, logout_user, get_current_user
 
+from config import get_supabase_client
+from auth import (
+    register_user,
+    login_user,
+    logout_user,
+    get_current_user
+)
+
+
+# =====================================================
+# PAGE CONFIGURATION
+# =====================================================
 
 st.set_page_config(
     page_title="EvidenceShield PK",
@@ -88,6 +98,7 @@ def show_authentication():
     )
 
     st.write("")
+
     st.info(
         "Please sign in to access your evidence documentation workspace."
     )
@@ -96,7 +107,9 @@ def show_authentication():
         ["Login", "Create Account"]
     )
 
-    # ---------------- LOGIN ----------------
+    # -------------------------------------------------
+    # LOGIN
+    # -------------------------------------------------
 
     with login_tab:
 
@@ -123,23 +136,32 @@ def show_authentication():
         if login_button:
 
             if not email.strip() or not password:
-                st.warning("Please enter your email and password.")
+
+                st.warning(
+                    "Please enter your email and password."
+                )
 
             else:
+
                 try:
+
                     with st.spinner("Signing in..."):
+
                         login_user(email, password)
 
                     st.success("Login successful.")
                     st.rerun()
 
                 except Exception:
+
                     st.error(
-                        "Login failed. Check your email and password, "
-                        "or verify your Supabase configuration."
+                        "Login failed. Check your credentials "
+                        "and confirm your email address."
                     )
 
-    # ---------------- REGISTRATION ----------------
+    # -------------------------------------------------
+    # REGISTRATION
+    # -------------------------------------------------
 
     with register_tab:
 
@@ -177,31 +199,32 @@ def show_authentication():
         if register_button:
 
             if not full_name.strip() or not email.strip():
-                st.warning("Please complete all required fields.")
+
+                st.warning(
+                    "Please complete all required fields."
+                )
 
             elif len(password) < 8:
+
                 st.warning(
                     "Password must contain at least 8 characters."
                 )
 
             elif password != confirm_password:
+
                 st.error("Passwords do not match.")
 
             else:
+
                 try:
+
                     with st.spinner("Creating your account..."):
 
-                        response = register_user(email, password)
-
-                        # Save the user's name in their profile.
-                        if response.user:
-                            supabase = get_supabase_client()
-
-                            supabase.table("profiles").update(
-                                {"full_name": full_name.strip()}
-                            ).eq(
-                                "id", str(response.user.id)
-                            ).execute()
+                        response = register_user(
+                            email,
+                            password,
+                            full_name
+                        )
 
                     if response.user and response.session:
 
@@ -210,22 +233,28 @@ def show_authentication():
                             "email": response.user.email
                         }
 
-                        st.success("Account created successfully.")
+                        st.success(
+                            "Account created successfully."
+                        )
+
                         st.rerun()
 
                     elif response.user:
 
                         st.success(
-                            "Account created. Please check your email "
-                            "to confirm your account before logging in."
+                            "Your account has been created. "
+                            "Please check your email and click the "
+                            "verification link before logging in."
                         )
 
                     else:
+
                         st.error(
                             "Account creation could not be completed."
                         )
 
                 except Exception:
+
                     st.error(
                         "Registration failed. The email may already "
                         "be registered, or Supabase configuration "
@@ -258,11 +287,13 @@ if not current_user:
 with st.sidebar:
 
     st.markdown("# 🛡️ EvidenceShield PK")
+
     st.caption("Preserve. Verify. Document.")
 
     st.divider()
 
     st.markdown("### Application")
+
     st.markdown("**Dashboard**")
 
     st.caption(
@@ -273,22 +304,34 @@ with st.sidebar:
     st.divider()
 
     st.markdown("### Account")
-    st.caption(current_user.get("email", "Authenticated user"))
 
-    if st.button("Logout", use_container_width=True):
+    st.caption(
+        current_user.get("email", "Authenticated user")
+    )
+
+    if st.button(
+        "Logout",
+        use_container_width=True
+    ):
 
         try:
+
             logout_user()
             st.success("You have been logged out.")
             st.rerun()
 
         except Exception:
-            st.error("Logout failed. Please try again.")
+
+            st.error(
+                "Logout failed. Please try again."
+            )
 
     st.divider()
 
     st.markdown("**Environment**")
+
     st.success("Development version")
+
     st.caption("Synthetic demonstration environment")
 
 
@@ -314,13 +357,20 @@ st.info(
     "and report generation are still under development."
 )
 
-st.markdown("## Welcome to your evidence documentation workspace")
+st.markdown(
+    "## Welcome to your evidence documentation workspace"
+)
 
 st.write(
     "EvidenceShield PK is designed to help users organize cybercrime "
     "incident information, register digital evidence, verify file "
     "integrity and prepare structured incident documentation."
 )
+
+
+# =====================================================
+# PLANNED CAPABILITIES
+# =====================================================
 
 st.markdown("## Planned capabilities")
 
@@ -401,6 +451,11 @@ st.caption(
 )
 
 st.divider()
+
+
+# =====================================================
+# LEGAL DISCLAIMER
+# =====================================================
 
 st.markdown("### Important notice")
 
