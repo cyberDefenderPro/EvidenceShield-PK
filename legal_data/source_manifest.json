@@ -1,66 +1,14 @@
 
-
 {
   "manifest_version": "1.0",
   "project": "EvidenceShield PK",
-  "description": "Registry of legal documents for controlled retrieval.",
+  "description": "Registry of Pakistani cybercrime legal documents and reference materials for controlled retrieval.",
   "documents": [
     {
-      "document_id": "PECA-2016",
-      "official_title": "The Prevention of Electronic Crimes Act, 2016",
-      "local_filename": "14. The Prevention of Electronic Crimes Act, 2016.pdf",
-      "legislation_type": "Act",
-      "legislation_number": "XL of 2016",
-      "legal_status": "unverified",
-      "legal_status_verified": false,
-      "source_identity_verified": false,
-      "source_url": null,
-      "expected_sha256": null,
-      "approved_for_default_retrieval": false,
-      "approved_for_historical_retrieval": false,
-      "include_in_default_index": false,
-      "is_historical_only": false,
-      "notes": "Identity, official source and current legal status require verification."
-    },
-    {
-      "document_id": "CRIMINAL-AMENDMENT-2023",
-      "official_title": "Criminal Laws (Amendment) Act, 2023",
-      "local_filename": "Prevention of Electronic Crimes (Amendment) {Criminal (Amendment) Act, 2023}.pdf",
-      "legislation_type": "Act",
-      "legislation_number": "XXXVII of 2023",
-      "legal_status": "unverified",
-      "legal_status_verified": false,
-      "source_identity_verified": false,
-      "source_url": null,
-      "expected_sha256": null,
-      "approved_for_default_retrieval": false,
-      "approved_for_historical_retrieval": false,
-      "include_in_default_index": false,
-      "is_historical_only": false,
-      "notes": "Its relationship to PECA must be independently established."
-    },
-    {
-      "document_id": "PECA-AMENDMENT-2025",
-      "official_title": "The Prevention of Electronic Crimes (Amendment) Act, 2025",
-      "local_filename": "II. The Prevention of Electronic Crimes (Amendment) Act, 2025.pdf",
-      "legislation_type": "Amendment Act",
-      "legislation_number": "II of 2025",
-      "legal_status": "unverified",
-      "legal_status_verified": false,
-      "source_identity_verified": false,
-      "source_url": "https://www.na.gov.pk/uploads/documents/679b243193585_457.pdf",
-      "expected_sha256": null,
-      "approved_for_default_retrieval": false,
-      "approved_for_historical_retrieval": false,
-      "include_in_default_index": false,
-      "is_historical_only": false,
-      "notes": "Official identity, document integrity and legal status still require verification."
-    },
-    {
-      "document_id": "PECA-INVESTIGATION-RULES-2018",
-      "official_title": "PECA Investigation Rules 2018",
-      "local_filename": null,
-      "legislation_type": "Rules",
+      "document_id": "PECA-RULES-INDEX-2025",
+      "official_title": "The Prevention of Electronic Crimes Act, Rules Final Index (Up to date 2025)",
+      "local_filename": "The Prevention of Electronic Crimes Act, Rules Final Index (Up to date 2025).pdf",
+      "legislation_type": "Index or compilation - verification pending",
       "legislation_number": null,
       "legal_status": "unverified",
       "legal_status_verified": false,
@@ -71,7 +19,7 @@
       "approved_for_historical_retrieval": false,
       "include_in_default_index": false,
       "is_historical_only": false,
-      "notes": "Exact official title and source document require verification."
+      "notes": "Determine whether this document is an index, compilation, or official Rules publication. Do not treat it as legislation without verification."
     },
     {
       "document_id": "PECA-AMENDMENT-ORDINANCE-2022",
@@ -87,14 +35,14 @@
       "approved_for_default_retrieval": false,
       "approved_for_historical_retrieval": false,
       "include_in_default_index": false,
-      "is_historical_only": true,
-      "notes": "Historical status and legal effect require verification before any historical retrieval."
+      "is_historical_only": false,
+      "notes": "Verify the official document identity, commencement, expiry and subsequent legal effect before classifying it as current or historical."
     },
     {
-      "document_id": "UNKNOWN-SOURCE-006",
-      "official_title": "Unknown - pending identification",
-      "local_filename": null,
-      "legislation_type": "unknown",
+      "document_id": "PECA-AMENDMENT-UNKNOWN",
+      "official_title": "Prevention of Electronic Crimes (Amendment)",
+      "local_filename": "Prevention of Electronic Crimes (Amendment).pdf",
+      "legislation_type": "Amendment - identity pending",
       "legislation_number": null,
       "legal_status": "unverified",
       "legal_status_verified": false,
@@ -105,7 +53,58 @@
       "approved_for_historical_retrieval": false,
       "include_in_default_index": false,
       "is_historical_only": false,
-      "notes": "Identify the document before adding it to the legal knowledge base."
+      "notes": "Year, official title, Act or Ordinance number, and relationship to PECA must be identified from the PDF before approval."
+    },
+    {
+      "document_id": "PECA-2016-COPY-UNKNOWN",
+      "official_title": "PEC2016",
+      "local_filename": "PEC2016.pdf",
+      "legislation_type": "Unknown - identity and duplicate status pending",
+      "legislation_number": null,
+      "legal_status": "unverified",
+      "legal_status_verified": false,
+      "source_identity_verified": false,
+      "source_url": null,
+      "expected_sha256": null,
+      "approved_for_default_retrieval": false,
+      "approved_for_historical_retrieval": false,
+      "include_in_default_index": false,
+      "is_historical_only": false,
+      "notes": "Compare document contents and SHA-256 hash with the separately supplied PECA 2016 Act PDF. Do not assume they are identical."
+    },
+    {
+      "document_id": "PECA-AMENDMENT-2025",
+      "official_title": "The Prevention of Electronic Crimes (Amendment) Act, 2025",
+      "local_filename": "The Prevention of Electronic Crimes (Amendment) Act, 2025.pdf",
+      "legislation_type": "Amendment Act",
+      "legislation_number": "II of 2025",
+      "legal_status": "unverified",
+      "legal_status_verified": false,
+      "source_identity_verified": false,
+      "source_url": "https://www.na.gov.pk/uploads/documents/679b243193585_457.pdf",
+      "expected_sha256": null,
+      "approved_for_default_retrieval": false,
+      "approved_for_historical_retrieval": false,
+      "include_in_default_index": false,
+      "is_historical_only": false,
+      "notes": "Compare the local PDF with the official National Assembly publication and verify its identity and legal status."
+    },
+    {
+      "document_id": "PECA-2016",
+      "official_title": "The Prevention of Electronic Crimes Act, 2016",
+      "local_filename": "The Prevention of Electronic Crimes Act, 2016.pdf",
+      "legislation_type": "Act",
+      "legislation_number": "XL of 2016",
+      "legal_status": "unverified",
+      "legal_status_verified": false,
+      "source_identity_verified": false,
+      "source_url": null,
+      "expected_sha256": null,
+      "approved_for_default_retrieval": false,
+      "approved_for_historical_retrieval": false,
+      "include_in_default_index": false,
+      "is_historical_only": false,
+      "notes": "Verify the local PDF against the official enacted text and identify the relationship between this original Act and subsequent amendments."
     }
   ]
 }
