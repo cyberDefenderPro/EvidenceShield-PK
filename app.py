@@ -2,7 +2,6 @@
 import streamlit as st
 import uuid
 
-
 from auth import (
     register_user,
     login_user,
@@ -13,6 +12,7 @@ from config import get_supabase_client
 from evidence_vault import show_evidence_vault
 from incident_timeline import show_incident_timeline
 from integrity_verification import show_integrity_verification
+from documentation_report import render_documentation_report
 
 
 st.set_page_config(
@@ -574,6 +574,7 @@ def show_dashboard(user):
             st.button(
                 "Open Pakistani Legal Assistant",
                 key="dashboard_legal_button",
+                type="primary",
                 use_container_width=True,
                 on_click=navigate_to,
                 args=("Pakistani Legal Assistant",),
@@ -589,6 +590,7 @@ def show_dashboard(user):
             st.button(
                 "Open Documentation Report",
                 key="dashboard_report_button",
+                type="primary",
                 use_container_width=True,
                 on_click=navigate_to,
                 args=("Documentation Report",),
@@ -648,46 +650,11 @@ def show_legal_assistant(user):
 
 
 # ---------------------------------------------------------
-# DOCUMENTATION REPORT PLACEHOLDER
+# DOCUMENTATION REPORT
 # ---------------------------------------------------------
 
-def show_documentation_report():
-    st.title("📄 Documentation Report")
-
-    st.info(
-        "This module is part of the EvidenceShield PK application "
-        "and its functionality is under development."
-    )
-
-    st.write(
-        "Prepare an organized report using incident, evidence "
-        "and timeline information."
-    )
-
-    st.subheader("Planned functionality")
-
-    planned_features = [
-        "Select an incident case.",
-        "Include incident details and timeline events.",
-        "Include registered evidence metadata and hash values.",
-        "Generate a structured PDF report.",
-        "Include the EvidenceShield PK limitations disclaimer.",
-    ]
-
-    for feature in planned_features:
-        st.markdown(f"- {feature}")
-
-    st.warning(
-        "This workspace is a navigation placeholder. "
-        "The functions listed above are not yet available."
-    )
-
-    st.button(
-        "Return to Dashboard",
-        type="primary",
-        on_click=navigate_to,
-        args=("Dashboard",),
-    )
+def show_documentation_report(user):
+    render_documentation_report(current_user=user)
 
 
 # ---------------------------------------------------------
@@ -752,7 +719,7 @@ def show_application(user):
         show_legal_assistant(user)
 
     elif selected_page == "Documentation Report":
-        show_documentation_report()
+        show_documentation_report(user)
 
 
 # ---------------------------------------------------------
