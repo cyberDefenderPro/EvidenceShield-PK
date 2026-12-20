@@ -16,6 +16,10 @@ from legal_rag.embeddings import generate_query_embedding
 from legal_rag.source_validator import is_eligible_source
 
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_INDEX_DIR = BASE_DIR / "legal_data" / "vector_index"
+
+
 def load_document_manifest(manifest_path):
     """Load legal document metadata from the JSON manifest."""
 
@@ -46,19 +50,45 @@ def load_document_manifest(manifest_path):
     return documents
 
 
+def load_vector_index(index_dir=None):
+    """Load the saved FAISS index and its metadata."""
+
+    index_dir = Path(index_dir or DEFAULT_INDEX_DIR)
+
+    index_file = index_dir / "index.faiss"
+    metadata_file = index_dir / "metadata.jsonl"
+
+    if not index_file.is_file() or not metadata_file.is_file():
+        return None, []
+
+    index = faiss.read_index(str(index_file))
+
+    metadata = []
+
+    with open(metadata_file, "r", encoding="utf-8") as file:
+        for line in file:
+            if line.strip():
+                metadata.append(json.loads(line))
+
+    if len(metadata) != index.ntotal:
+        raise ValueError(
+            "FAISS index and metadata record counts do not match."
+        )
+
+    return index, metadata
+
+
 def retrieve_legal_passages(
     question,
-    index,
-    metadata,
     manifest_path,
+    index_dir=None,
     top_k=5,
     include_historical=False,
 ):
     """
     Retrieve relevant passages from the FAISS index.
 
-    Results are filtered using the legal source manifest
-    before they are returned to the answer generator.
+    Only explicitly approved legal documents are eligible.
     """
 
     if not isinstance(question, str) or not question.strip():
@@ -67,13 +97,10 @@ def retrieve_legal_passages(
     if not isinstance(top_k, int) or top_k < 1 or top_k > 20:
         raise ValueError("top_k must be between 1 and 20.")
 
+    index, metadata = load_vector_index(index_dir)
+
     if index is None or index.ntotal == 0:
         return []
-
-    if len(metadata) != index.ntotal:
-        raise ValueError(
-            "Index and metadata record counts do not match."
-        )
 
     documents = load_document_manifest(manifest_path)
 
@@ -88,6 +115,7 @@ def retrieve_legal_passages(
             document,
             include_historical=include_historical,
         ):
+
             document_id = document.get("document_id")
 
             if document_id:
@@ -96,10 +124,12 @@ def retrieve_legal_passages(
     if not eligible_documents:
         return []
 
-    # Identify only chunks belonging to eligible documents.
     eligible_positions = []
 
     for position, chunk in enumerate(metadata):
+
+        if not isinstance(chunk, dict):
+            continue
 
         document_id = str(chunk.get("document_id", ""))
 
@@ -109,7 +139,6 @@ def retrieve_legal_passages(
     if not eligible_positions:
         return []
 
-    # Reconstruct only eligible vectors for a restricted search.
     vectors = np.vstack([
         index.reconstruct(position)
         for position in eligible_positions
@@ -119,10 +148,17 @@ def retrieve_legal_passages(
     restricted_index.add(vectors)
 
     query_embedding = generate_query_embedding(question)
+
     query_embedding = np.asarray(
         [query_embedding],
         dtype="float32",
     )
+
+    if query_embedding.shape[1] != index.d:
+        raise ValueError(
+            "Question embedding dimension does not match "
+            "the legal document index."
+        )
 
     scores, positions = restricted_index.search(
         query_embedding,
@@ -148,7 +184,7 @@ def retrieve_legal_passages(
         document_id = str(chunk.get("document_id", ""))
         document = eligible_documents[document_id]
 
-        result = {
+        results.append({
             "text": chunk.get("text", ""),
             "score": float(score),
             "chunk_id": chunk.get("chunk_id"),
@@ -168,12 +204,11 @@ def retrieve_legal_passages(
                 "is_historical_only",
                 False,
             ),
-            "source_verification": document.get(
-                "source_verification",
-                "unverified",
+            "source_verification": (
+                "verified"
+                if document.get("source_identity_verified") is True
+                else "unverified"
             ),
-        }
-
-        results.append(result)
+        })
 
     return results
