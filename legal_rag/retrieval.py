@@ -2,11 +2,10 @@
 """
 Legal passage retrieval for EvidenceShield PK.
 
-Only passages belonging to explicitly approved documents
-can be returned for legal answers.
+Retrieves passages only from explicitly approved documents.
+Uses the validated vector-store loader.
 """
 
-import json
 from pathlib import Path
 
 import faiss
@@ -14,14 +13,20 @@ import numpy as np
 
 from legal_rag.embeddings import generate_query_embedding
 from legal_rag.source_validator import is_eligible_source
+from legal_rag.vector_store import load_vector_store
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_INDEX_DIR = BASE_DIR / "legal_data" / "vector_index"
+
+DEFAULT_INDEX_DIR = (
+    BASE_DIR / "legal_data" / "vector_index"
+)
 
 
 def load_document_manifest(manifest_path):
     """Load legal document metadata from the JSON manifest."""
+
+    import json
 
     manifest_path = Path(manifest_path)
 
@@ -40,7 +45,9 @@ def load_document_manifest(manifest_path):
         documents = manifest.get("documents", [])
 
     else:
-        raise ValueError("Invalid legal document manifest format.")
+        raise ValueError(
+            "Invalid legal document manifest format."
+        )
 
     if not isinstance(documents, list):
         raise ValueError(
@@ -50,34 +57,6 @@ def load_document_manifest(manifest_path):
     return documents
 
 
-def load_vector_index(index_dir=None):
-    """Load the saved FAISS index and its metadata."""
-
-    index_dir = Path(index_dir or DEFAULT_INDEX_DIR)
-
-    index_file = index_dir / "index.faiss"
-    metadata_file = index_dir / "metadata.jsonl"
-
-    if not index_file.is_file() or not metadata_file.is_file():
-        return None, []
-
-    index = faiss.read_index(str(index_file))
-
-    metadata = []
-
-    with open(metadata_file, "r", encoding="utf-8") as file:
-        for line in file:
-            if line.strip():
-                metadata.append(json.loads(line))
-
-    if len(metadata) != index.ntotal:
-        raise ValueError(
-            "FAISS index and metadata record counts do not match."
-        )
-
-    return index, metadata
-
-
 def retrieve_legal_passages(
     question,
     manifest_path,
@@ -85,11 +64,7 @@ def retrieve_legal_passages(
     top_k=5,
     include_historical=False,
 ):
-    """
-    Retrieve relevant passages from the FAISS index.
-
-    Only explicitly approved legal documents are eligible.
-    """
+    """Retrieve passages from approved legal documents."""
 
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Please enter a legal question.")
@@ -97,7 +72,13 @@ def retrieve_legal_passages(
     if not isinstance(top_k, int) or top_k < 1 or top_k > 20:
         raise ValueError("top_k must be between 1 and 20.")
 
-    index, metadata = load_vector_index(index_dir)
+    index_dir = Path(index_dir or DEFAULT_INDEX_DIR)
+
+    if not (index_dir / "index.faiss").is_file():
+        return []
+
+    # Validate index, metadata and recorded file hashes.
+    index, metadata, version = load_vector_store(index_dir)
 
     if index is None or index.ntotal == 0:
         return []
