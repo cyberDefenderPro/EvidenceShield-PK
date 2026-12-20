@@ -454,12 +454,7 @@ def show_dashboard(user):
         "documentation workspace."
     )
 
-    st.info(
-        "Your account is connected. The dashboard currently "
-        "provides the application interface and authentication. "
-        "Evidence management, case records, AI assistance and "
-        "report generation are still under development."
-    )
+    
 
     # PLATFORM MODULES
     st.subheader("Platform Modules")
