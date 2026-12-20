@@ -1,1 +1,16 @@
 
+streamlit
+supabase
+python-dotenv
+groq
+sentence-transformers
+faiss-cpu
+numpy
+pandas
+reportlab
+pypdf
+python-docx
+Pillow
+python-multipart
+requests
+pytest
