@@ -29,6 +29,23 @@ PAKISTAN_TZ = ZoneInfo("Asia/Karachi")
 
 
 # --------------------------------------------------
+# FORM RESET HELPER
+# --------------------------------------------------
+
+def reset_form_if_requested(flag, field_keys):
+    """
+    Clear widget values on the next Streamlit run.
+    This avoids modifying widget state after widgets
+    have already been created in the current run.
+    """
+
+    if st.session_state.pop(flag, False):
+
+        for key in field_keys:
+            st.session_state.pop(key, None)
+
+
+# --------------------------------------------------
 # APPLICATION STYLING
 # --------------------------------------------------
 
@@ -123,9 +140,13 @@ a {
 # --------------------------------------------------
 
 def show_header():
+
     with st.container(border=True):
+
         st.title("🛡️ EvidenceShield PK")
+
         st.markdown("**Preserve. Verify. Document.**")
+
         st.write(
             "A digital evidence preservation and cybercrime "
             "documentation platform for Pakistan."
@@ -138,6 +159,18 @@ def show_header():
 
 def show_authentication():
 
+    registration_keys = [
+        "reg_full_name",
+        "reg_email",
+        "reg_password",
+        "reg_confirm_password",
+    ]
+
+    reset_form_if_requested(
+        "_reset_registration",
+        registration_keys
+    )
+
     show_header()
 
     st.subheader("Welcome to EvidenceShield PK")
@@ -146,6 +179,12 @@ def show_authentication():
         "Create an account or log in to access your "
         "digital incident documentation dashboard."
     )
+
+    if "registration_message" in st.session_state:
+
+        st.success(
+            st.session_state.pop("registration_message")
+        )
 
     login_tab, register_tab = st.tabs(
         ["Login", "Create Account"]
@@ -159,13 +198,15 @@ def show_authentication():
 
             email = st.text_input(
                 "Email address",
-                placeholder="Enter your email"
+                placeholder="Enter your email",
+                key="login_email"
             )
 
             password = st.text_input(
                 "Password",
                 type="password",
-                placeholder="Enter your password"
+                placeholder="Enter your password",
+                key="login_password"
             )
 
             login_button = st.form_submit_button(
@@ -176,11 +217,13 @@ def show_authentication():
         if login_button:
 
             if not email.strip() or not password:
+
                 st.warning(
                     "Please enter both email and password."
                 )
 
             else:
+
                 try:
 
                     response = login_user(
@@ -189,16 +232,20 @@ def show_authentication():
                     )
 
                     if response.user and response.session:
+
                         st.success("Login successful!")
+
                         st.rerun()
 
                     else:
+
                         st.error(
                             "Login could not be completed. "
                             "Please check your credentials."
                         )
 
                 except Exception:
+
                     st.error(
                         "Login failed. Check your credentials "
                         "and account verification status."
@@ -211,25 +258,33 @@ def show_authentication():
         with st.form("registration_form"):
 
             full_name = st.text_input(
-                "Full name",
-                placeholder="Enter your full name"
+                "Full Name :red[*]",
+                placeholder="Enter your full name",
+                key="reg_full_name"
             )
 
             email = st.text_input(
-                "Email address",
-                placeholder="Enter your email"
+                "Email Address :red[*]",
+                placeholder="Enter your email",
+                key="reg_email"
             )
 
             password = st.text_input(
-                "Create password",
+                "Create Password :red[*]",
                 type="password",
-                placeholder="Minimum 8 characters"
+                placeholder="Minimum 8 characters",
+                key="reg_password"
             )
 
             confirm_password = st.text_input(
-                "Confirm password",
+                "Confirm Password :red[*]",
                 type="password",
-                placeholder="Re-enter your password"
+                placeholder="Re-enter your password",
+                key="reg_confirm_password"
+            )
+
+            st.caption(
+                ":red[*] Required field"
             )
 
             register_button = st.form_submit_button(
@@ -240,17 +295,21 @@ def show_authentication():
         if register_button:
 
             if not full_name.strip():
+
                 st.warning("Please enter your full name.")
 
             elif not email.strip():
+
                 st.warning("Please enter your email address.")
 
             elif len(password) < 8:
+
                 st.warning(
                     "Password must contain at least 8 characters."
                 )
 
             elif password != confirm_password:
+
                 st.warning("Passwords do not match.")
 
             else:
@@ -270,26 +329,30 @@ def show_authentication():
                             "email": response.user.email,
                         }
 
-                        st.success(
-                            "Account created successfully!"
-                        )
+                        st.session_state["_reset_registration"] = True
 
                         st.rerun()
 
                     elif response.user:
 
-                        st.success(
+                        st.session_state["_reset_registration"] = True
+
+                        st.session_state["registration_message"] = (
                             "Registration successful! Please check "
                             "your email and verify your account "
                             "before logging in."
                         )
 
+                        st.rerun()
+
                     else:
+
                         st.error(
                             "Registration could not be completed."
                         )
 
                 except Exception:
+
                     st.error(
                         "Registration failed. The email may already "
                         "be registered, or the password may not "
@@ -322,9 +385,11 @@ def get_user_profile(user):
             saved_name = profile.data.get("full_name")
 
             if saved_name and saved_name.strip():
+
                 full_name = saved_name.strip()
 
     except Exception:
+
         pass
 
     return full_name
@@ -471,6 +536,20 @@ def generate_case_reference():
 
 def create_case(user):
 
+    creation_keys = [
+        "case_create_title",
+        "case_create_type",
+        "case_create_description",
+        "case_create_platform",
+        "case_create_date",
+        "case_create_time",
+    ]
+
+    reset_form_if_requested(
+        "_reset_case_creation",
+        creation_keys
+    )
+
     st.subheader("Create New Incident Case")
 
     st.write(
@@ -487,12 +566,13 @@ def create_case(user):
     with st.form("create_case_form"):
 
         title = st.text_input(
-            "Case Title",
-            placeholder="Example: Social media account impersonation"
+            "Case Title :red[*]",
+            placeholder="Example: Social media account impersonation",
+            key="case_create_title"
         )
 
         incident_type = st.selectbox(
-            "Incident Type",
+            "Incident Type :red[*]",
             [
                 "Online Fraud / Financial Scam",
                 "Cyber Harassment",
@@ -502,37 +582,44 @@ def create_case(user):
                 "Data Theft / Privacy Breach",
                 "Phishing",
                 "Other"
-            ]
+            ],
+            key="case_create_type"
         )
 
         description = st.text_area(
-            "Incident Description",
+            "Incident Description :red[*]",
             placeholder="Describe what happened...",
-            height=130
+            height=130,
+            key="case_create_description"
         )
 
         platform = st.text_input(
-            "Platform / Website",
-            placeholder="Example: Facebook, WhatsApp, Website"
+            "Platform / Website (Optional)",
+            placeholder="Example: Facebook, WhatsApp, Website",
+            key="case_create_platform"
         )
 
-        st.write("**Incident Date and Time**")
+        st.write("**Incident Date :red[*] and Time :red[*]**")
 
         date_col, time_col = st.columns(2)
 
         with date_col:
 
             incident_date = st.date_input(
-                "Incident Date",
-                value=date.today()
+                "Incident Date :red[*]",
+                value=date.today(),
+                key="case_create_date"
             )
 
         with time_col:
 
             incident_time = st.time_input(
-                "Incident Time",
-                value=time(12, 0)
+                "Incident Time :red[*]",
+                value=time(12, 0),
+                key="case_create_time"
             )
+
+        st.caption(":red[*] Required field")
 
         submit_case = st.form_submit_button(
             "Create Case",
@@ -542,9 +629,11 @@ def create_case(user):
     if submit_case:
 
         if not title.strip():
+
             st.warning("Please enter a case title.")
 
         elif not description.strip():
+
             st.warning(
                 "Please provide a brief incident description."
             )
@@ -575,6 +664,8 @@ def create_case(user):
                 supabase.table("cases").insert(
                     payload
                 ).execute()
+
+                st.session_state["_reset_case_creation"] = True
 
                 st.session_state["case_message"] = (
                     f"Case {case_reference} created successfully."
@@ -705,10 +796,16 @@ def show_case_details(user, case):
     )
 
     if current_datetime.tzinfo is not None:
-        current_datetime = current_datetime.astimezone(PAKISTAN_TZ)
+
+        current_datetime = current_datetime.astimezone(
+            PAKISTAN_TZ
+        )
 
     current_date = current_datetime.date()
-    current_time = current_datetime.time().replace(tzinfo=None)
+
+    current_time = current_datetime.time().replace(
+        tzinfo=None
+    )
 
     incident_types = [
         "Online Fraud / Financial Scam",
@@ -722,8 +819,11 @@ def show_case_details(user, case):
     ]
 
     if case["incident_type"] in incident_types:
+
         selected_type = case["incident_type"]
+
     else:
+
         selected_type = "Other"
 
     statuses = [
@@ -735,24 +835,24 @@ def show_case_details(user, case):
     with st.form("update_case_form"):
 
         title = st.text_input(
-            "Case Title",
+            "Case Title :red[*]",
             value=case["title"]
         )
 
         incident_type = st.selectbox(
-            "Incident Type",
+            "Incident Type :red[*]",
             incident_types,
             index=incident_types.index(selected_type)
         )
 
         description = st.text_area(
-            "Incident Description",
+            "Incident Description :red[*]",
             value=case["description"] or "",
             height=130
         )
 
         platform = st.text_input(
-            "Platform / Website",
+            "Platform / Website (Optional)",
             value=case.get("platform") or ""
         )
 
@@ -763,24 +863,26 @@ def show_case_details(user, case):
         with date_col:
 
             incident_date = st.date_input(
-                "Incident Date",
+                "Incident Date :red[*]",
                 value=current_date
             )
 
         with time_col:
 
             incident_time = st.time_input(
-                "Incident Time",
+                "Incident Time :red[*]",
                 value=current_time
             )
 
         current_status = case["status"]
 
         status = st.selectbox(
-            "Case Status",
+            "Case Status :red[*]",
             statuses,
             index=statuses.index(current_status)
         )
+
+        st.caption(":red[*] Required field")
 
         update_button = st.form_submit_button(
             "Save Changes",
@@ -790,9 +892,11 @@ def show_case_details(user, case):
     if update_button:
 
         if not title.strip():
+
             st.warning("Case title cannot be empty.")
 
         elif not description.strip():
+
             st.warning(
                 "Incident description cannot be empty."
             )
@@ -857,7 +961,9 @@ def show_case_management(user):
 
     if "case_message" in st.session_state:
 
-        st.success(st.session_state.pop("case_message"))
+        st.success(
+            st.session_state.pop("case_message")
+        )
 
     create_tab, view_tab = st.tabs(
         ["Create New Case", "View Existing Cases"]
