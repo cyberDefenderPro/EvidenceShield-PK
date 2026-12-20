@@ -2,6 +2,7 @@
 import streamlit as st
 import uuid
 
+
 from auth import (
     register_user,
     login_user,
@@ -493,7 +494,6 @@ def show_dashboard(user):
     st.subheader("Application Modules")
     st.caption("Select a module to open its workspace.")
 
-    # First row
     col1, col2 = st.columns(2, gap="large")
 
     with col1:
@@ -528,7 +528,6 @@ def show_dashboard(user):
                 args=("Evidence Vault",),
             )
 
-    # Second row
     col3, col4 = st.columns(2, gap="large")
 
     with col3:
@@ -563,7 +562,6 @@ def show_dashboard(user):
                 args=("Integrity Verification",),
             )
 
-    # Third row
     col5, col6 = st.columns(2, gap="large")
 
     with col5:
@@ -598,22 +596,83 @@ def show_dashboard(user):
 
 
 # ---------------------------------------------------------
-# PLACEHOLDER WORKSPACES
+# PAKISTANI LEGAL ASSISTANT
 # ---------------------------------------------------------
 
-def show_module_placeholder(title, description, planned_features):
-    """Display a navigable workspace for a module not yet implemented."""
+def show_legal_assistant(user):
+    st.title("⚖️ Pakistani Legal Assistant")
 
-    st.title(title)
+    st.caption(
+        "AI-assisted legal information retrieval for Pakistani cybercrime legislation."
+    )
+
+    st.info(
+        "This assistant is designed to retrieve relevant legal passages "
+        "and explain them in plain language. Its answers must be based "
+        "on the available legal knowledge base."
+    )
+
+    try:
+        from legal_assistant import render_legal_assistant
+
+        render_legal_assistant(
+            current_user=user,
+            is_authenticated=True,
+        )
+
+    except ModuleNotFoundError as error:
+        st.error(
+            "The Legal Assistant module or one of its required dependencies "
+            "could not be loaded."
+        )
+
+        st.caption(f"Missing module: {error.name}")
+
+        st.warning(
+            "The other EvidenceShield PK modules remain available. "
+            "The Legal Assistant will become available after its required "
+            "files and dependencies are added."
+        )
+
+    except Exception as error:
+        st.error(
+            "The Legal Assistant could not be initialized."
+        )
+
+        st.caption(
+            "Please check the Legal Assistant configuration and application logs."
+        )
+
+        with st.expander("Technical error details"):
+            st.code(str(error))
+
+
+# ---------------------------------------------------------
+# DOCUMENTATION REPORT PLACEHOLDER
+# ---------------------------------------------------------
+
+def show_documentation_report():
+    st.title("📄 Documentation Report")
 
     st.info(
         "This module is part of the EvidenceShield PK application "
         "and its functionality is under development."
     )
 
-    st.write(description)
+    st.write(
+        "Prepare an organized report using incident, evidence "
+        "and timeline information."
+    )
 
     st.subheader("Planned functionality")
+
+    planned_features = [
+        "Select an incident case.",
+        "Include incident details and timeline events.",
+        "Include registered evidence metadata and hash values.",
+        "Generate a structured PDF report.",
+        "Include the EvidenceShield PK limitations disclaimer.",
+    ]
 
     for feature in planned_features:
         st.markdown(f"- {feature}")
@@ -628,36 +687,6 @@ def show_module_placeholder(title, description, planned_features):
         type="primary",
         on_click=navigate_to,
         args=("Dashboard",),
-    )
-
-
-def show_legal_assistant():
-    show_module_placeholder(
-        "⚖️ Pakistani Legal Assistant",
-        "A legal information assistant designed around verified "
-        "Pakistani cybercrime legislation.",
-        [
-            "Search relevant legal provisions.",
-            "Retrieve passages from verified legal documents.",
-            "Provide plain-language explanations.",
-            "Display the legal document and section references.",
-            "Distinguish legal information from professional legal advice.",
-        ],
-    )
-
-
-def show_documentation_report():
-    show_module_placeholder(
-        "📄 Documentation Report",
-        "Prepare an organized report using incident, evidence "
-        "and timeline information.",
-        [
-            "Select an incident case.",
-            "Include incident details and timeline events.",
-            "Include registered evidence metadata and hash values.",
-            "Generate a structured PDF report.",
-            "Include the EvidenceShield PK limitations disclaimer.",
-        ],
     )
 
 
@@ -720,7 +749,7 @@ def show_application(user):
         show_integrity_verification(user)
 
     elif selected_page == "Pakistani Legal Assistant":
-        show_legal_assistant()
+        show_legal_assistant(user)
 
     elif selected_page == "Documentation Report":
         show_documentation_report()
