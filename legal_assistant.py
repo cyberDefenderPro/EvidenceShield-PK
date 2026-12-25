@@ -20,7 +20,9 @@ DEMO_PASSAGE = {
     "page_number": "Demo material",
     "section_reference": "Illustrative incident documentation scenario",
     "legal_status": "Not applicable - synthetic demonstration",
-    "source_verification": "Synthetic demonstration material - not verified law",
+    "source_verification": (
+        "Synthetic demonstration material - not verified law"
+    ),
     "text": (
         "ILLUSTRATIVE TRAINING SCENARIO - NOT LEGISLATION.\n\n"
         "A person reports receiving repeated unwanted messages "
@@ -43,7 +45,11 @@ def get_groq_api_key():
         return None
 
 
-def render_source_passages(passages, cited_passages=None, demo_mode=False):
+def render_source_passages(
+    passages,
+    cited_passages=None,
+    demo_mode=False,
+):
     """Display source passages with their original reference IDs."""
 
     cited_passages = cited_passages or []
@@ -60,7 +66,7 @@ def render_source_passages(passages, cited_passages=None, demo_mode=False):
 
         title = passage.get(
             "document_title",
-            "Unknown document"
+            "Unknown document",
         )
 
         is_cited = passage_id in cited_passages
@@ -80,29 +86,32 @@ def render_source_passages(passages, cited_passages=None, demo_mode=False):
 
             st.write(
                 "**Section:**",
-                passage.get("section_reference") or "Not specified"
+                passage.get("section_reference") or "Not specified",
             )
 
             st.write(
                 "**Page:**",
-                passage.get("page_number") or "Not specified"
+                passage.get("page_number") or "Not specified",
             )
 
             st.write(
                 "**Legal status:**",
-                passage.get("legal_status", "Unverified")
+                passage.get("legal_status", "Unverified"),
             )
 
             st.write(
                 "**Source verification:**",
-                passage.get("source_verification", "Unverified")
+                passage.get("source_verification", "Unverified"),
             )
 
             st.write("**Source text:**")
             st.text(passage.get("text", ""))
 
 
-def render_legal_assistant(current_user=None, is_authenticated=False):
+def render_legal_assistant(
+    current_user=None,
+    is_authenticated=False,
+):
 
     st.title("⚖️ Pakistani Legal Assistant")
 
@@ -137,6 +146,33 @@ def render_legal_assistant(current_user=None, is_authenticated=False):
         ),
     )
 
+    include_historical = False
+
+    if not demo_mode:
+
+        include_historical = st.checkbox(
+            "Search Historical PECA 2016 Text",
+            value=False,
+            help=(
+                "Searches the original PECA 2016 enacted text as a "
+                "historical baseline. It must not be treated as the "
+                "current consolidated law."
+            ),
+        )
+
+        if include_historical:
+            st.warning(
+                "Historical search is enabled. Results refer to the "
+                "original PECA 2016 text and may have been amended. "
+                "They must not be interpreted as current law."
+            )
+        else:
+            st.info(
+                "Current retrieval scope: approved PECA Amendment Act 2025 "
+                "source. This is an amendment document, not a complete "
+                "consolidated version of PECA."
+            )
+
     if demo_mode:
         st.info(
             "Presentation mode is ON. The AI will explain a synthetic "
@@ -161,7 +197,9 @@ def render_legal_assistant(current_user=None, is_authenticated=False):
 
     with col1:
         find_button = st.button(
-            "Generate Explanation" if demo_mode else "Find Legal Information",
+            "Generate Explanation"
+            if demo_mode else
+            "Find Legal Information",
             type="primary",
             use_container_width=True,
         )
@@ -173,7 +211,10 @@ def render_legal_assistant(current_user=None, is_authenticated=False):
         )
 
     if clear_button:
-        st.session_state.pop("legal_assistant_result", None)
+        st.session_state.pop(
+            "legal_assistant_result",
+            None,
+        )
         st.session_state["legal_assistant_question"] = ""
         st.rerun()
 
@@ -183,34 +224,43 @@ def render_legal_assistant(current_user=None, is_authenticated=False):
             st.warning("Please enter a question first.")
 
         else:
+
             with st.spinner(
                 "Generating demonstration explanation with Groq..."
                 if demo_mode else
                 "Searching approved legal documents..."
             ):
+
                 try:
+
                     if demo_mode:
+
                         passages = [DEMO_PASSAGE.copy()]
 
                     else:
+
                         passages = retrieve_legal_passages(
                             question=question.strip(),
                             manifest_path=MANIFEST_PATH,
+                            include_historical=include_historical,
                         )
 
                     if not passages:
+
                         result = {
                             "answer": (
                                 "No relevant approved and verified legal "
-                                "passages are currently available. The "
-                                "legal source collection has not yet been "
-                                "approved for retrieval."
+                                "passages are currently available for the "
+                                "selected collection. The available "
+                                "documents may not contain sufficient "
+                                "information to answer this question."
                             ),
                             "cited_passages": [],
                             "insufficient_information": True,
                         }
 
                     else:
+
                         result = generate_legal_answer(
                             question=question.strip(),
                             passages=passages,
@@ -223,12 +273,24 @@ def render_legal_assistant(current_user=None, is_authenticated=False):
                         "result": result,
                         "passages": passages,
                         "demo_mode": demo_mode,
+                        "include_historical": include_historical,
                     }
 
-                except Exception:
+                except Exception as exc:
+
                     st.error(
                         "The Legal Assistant encountered an error "
                         "while processing your question."
+                    )
+
+                    st.session_state.pop(
+                        "legal_assistant_result",
+                        None,
+                    )
+
+                    print(
+                        "Legal Assistant processing error:",
+                        repr(exc),
                     )
 
     saved_result = st.session_state.get(
@@ -239,12 +301,35 @@ def render_legal_assistant(current_user=None, is_authenticated=False):
 
         st.divider()
 
-        result_is_demo = saved_result.get("demo_mode", False)
+        result_is_demo = saved_result.get(
+            "demo_mode",
+            False,
+        )
+
+        result_is_historical = saved_result.get(
+            "include_historical",
+            False,
+        )
 
         if result_is_demo:
+
             st.warning(
                 "PRESENTATION DEMONSTRATION — The following explanation "
                 "uses synthetic training material, not verified Pakistani law."
+            )
+
+        elif result_is_historical:
+
+            st.warning(
+                "HISTORICAL SOURCE — This explanation uses the original "
+                "PECA 2016 text, not a consolidated statement of current law."
+            )
+
+        else:
+
+            st.info(
+                "SOURCE SCOPE — Approved PECA Amendment Act 2025 document. "
+                "This is not a complete consolidated PECA text."
             )
 
         st.subheader("Your Question")
@@ -253,26 +338,34 @@ def render_legal_assistant(current_user=None, is_authenticated=False):
         result = saved_result["result"]
 
         st.subheader("AI-Generated Explanation")
+
         st.write(
             result.get(
                 "answer",
-                "No explanation is available."
+                "No explanation is available.",
             )
         )
 
         if result.get("insufficient_information", True):
+
             st.warning(
                 "The available material is insufficient "
                 "to provide a reliable answer."
             )
+
         else:
+
             st.success(
                 "Explanation generated successfully using the Groq AI service."
             )
 
-        cited_passages = result.get("cited_passages", [])
+        cited_passages = result.get(
+            "cited_passages",
+            [],
+        )
 
         if cited_passages:
+
             st.markdown("**Referenced passages:**")
             st.write(", ".join(cited_passages))
 
