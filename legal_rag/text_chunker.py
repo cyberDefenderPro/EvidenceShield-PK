@@ -1,7 +1,7 @@
 
 """
 EvidenceShield PK — Legal Text Chunker
-Version: 3.0
+Version: 3.2
 
 Responsibilities:
 - Split legal documents into bounded, meaningful chunks.
@@ -12,9 +12,17 @@ Responsibilities:
 - Preserve source metadata and page provenance.
 - Record known OCR corrections as metadata only.
 - Prevent accidental duplicate chunks within the same provision.
+- Recover verified OCR section-heading boundaries.
+- Exclude unrelated Banks (Nationalization) Act material
+  from the historical PECA document.
 
 This module does not approve sources for legal retrieval.
 Use source_validator.py for source approval.
+
+Version 3.2 changes:
+- Accepts both full stops and commas in section headings
+  to recover OCR errors such as "55, Saviogs of powen".
+- Retains all verified v3.1 corrections.
 """
 
 import re
@@ -26,8 +34,11 @@ DEFAULT_MAX_CHARS = 1200
 DEFAULT_OVERLAP_CHARS = 150
 UNSPECIFIED_SECTION = "Unspecified section"
 
+
+# Accept both "." and "," after section numbers.
+# This handles OCR errors such as "55, Saviogs of powen".
 SECTION_HEADING_RE = re.compile(
-    r"^\s*(\d{1,3}[A-Z]?)\.\s*(.*?)\s*$",
+    r"^\s*(\d{1,3}[A-Z]?)[.,]\s*(.*?)\s*$",
     re.IGNORECASE
 )
 
@@ -62,6 +73,7 @@ def _get_document_id(pages):
 
 def _is_amendment_document(pages):
     doc_id = _get_document_id(pages).upper()
+
     return (
         "AMENDMENT-2025" in doc_id
         or "AMENDMENT-2023" in doc_id
@@ -69,8 +81,16 @@ def _is_amendment_document(pages):
     )
 
 
+def _is_historical_peca(document_id):
+    return (
+        str(document_id).upper()
+        == "PECA-2016-HISTORICAL"
+    )
+
+
 def _merge_split_heading_lines(lines):
     """Join PDF-extracted headings such as '2.' followed by 'Definitions'."""
+
     result = []
     i = 0
 
@@ -97,6 +117,71 @@ def _merge_split_heading_lines(lines):
         i += 1
 
     return result
+
+
+# ---------------------------------------------------------
+# HISTORICAL DOCUMENT OCR AND BOUNDARY HELPERS
+# ---------------------------------------------------------
+
+def _truncate_historical_page(text, document_id, page_number):
+    """
+    Remove the unrelated Banks (Nationalization) Act portion
+    from historical PECA PDF page 27.
+
+    PECA Section 55 before the unrelated Act is retained.
+    Other documents and pages are not modified.
+    """
+
+    if not (
+        _is_historical_peca(document_id)
+        and page_number == 27
+    ):
+        return text
+
+    lines = _normalise_newlines(text).splitlines()
+
+    for i, line in enumerate(lines):
+        if "ACT NO" not in line.upper():
+            continue
+
+        remaining = "\n".join(lines[i:]).upper()
+
+        if (
+            "BANK" in remaining
+            and "NATIONALIZATION" in remaining
+        ):
+            return "\n".join(lines[:i]).strip()
+
+    return text
+
+
+def _is_recovered_section_4(
+    line,
+    following_line,
+    document_id,
+    page_number
+):
+    """
+    Detect the verified Section 4 OCR pattern on historical
+    PECA page 6.
+
+    The original OCR text is retained in the resulting chunk.
+    """
+
+    if not (
+        _is_historical_peca(document_id)
+        and page_number == 6
+    ):
+        return False
+
+    marker = str(line or "").strip()
+    following = str(following_line or "").strip().lower()
+
+    return (
+        marker in {"{.", "{"}
+        and "copying" in following
+        and "data" in following
+    )
 
 
 # ---------------------------------------------------------
@@ -140,10 +225,10 @@ def _split_long_text(
     """
     Split text into bounded pieces.
 
-    This implementation enforces the maximum length directly.
-    It prefers a whitespace boundary but falls back to a hard
-    character boundary when necessary.
+    Prefers whitespace boundaries and enforces the maximum
+    chunk length directly.
     """
+
     text = str(text or "").strip()
 
     if not text:
@@ -168,8 +253,6 @@ def _split_long_text(
         end = min(start + max_chars, text_length)
 
         if end < text_length:
-            # Prefer a whitespace boundary in the latter part
-            # of the permitted chunk.
             boundary = text.rfind(
                 " ",
                 start + int(max_chars * 0.65),
@@ -192,6 +275,7 @@ def _split_long_text(
         if piece:
             if len(piece) > max_chars:
                 piece = piece[:max_chars].rstrip()
+
             pieces.append(piece)
 
         if end >= text_length:
@@ -199,8 +283,6 @@ def _split_long_text(
 
         next_start = max(0, end - overlap_chars)
 
-        # Move to a nearby whitespace boundary to avoid
-        # repeatedly splitting the same word.
         if next_start > start:
             next_space = text.find(" ", next_start, end)
 
@@ -212,9 +294,10 @@ def _split_long_text(
 
         start = next_start
 
-    # Final safety assertion.
     if any(len(piece) > max_chars for piece in pieces):
-        raise RuntimeError("Chunk length limit enforcement failed.")
+        raise RuntimeError(
+            "Chunk length limit enforcement failed."
+        )
 
     return pieces
 
@@ -230,19 +313,27 @@ def _correct_known_ocr_reference(
     heading
 ):
     if (
-        str(document_id).upper() == "PECA-2016-HISTORICAL"
+        _is_historical_peca(document_id)
         and str(section_ref).upper() == "1E"
         and page_number == 9
         and "TAMPERING" in str(heading).upper()
     ):
         return "18"
 
+    if (
+        _is_historical_peca(document_id)
+        and str(section_ref).upper() == "216"
+        and page_number == 24
+        and "AMICUS CURIAE" in str(heading).upper()
+    ):
+        return "46"
+
     return section_ref
 
 
 def _detect_ocr_note(section_ref, document_id, page_number):
     if (
-        str(document_id).upper() == "PECA-2016-HISTORICAL"
+        _is_historical_peca(document_id)
         and str(section_ref).upper() == "18"
         and page_number == 9
     ):
@@ -251,6 +342,30 @@ def _detect_ocr_note(section_ref, document_id, page_number):
             "Targeted inspection indicates this heading "
             "corresponds to PECA section 18. Original source "
             "text has not been rewritten."
+        )
+
+    if (
+        _is_historical_peca(document_id)
+        and str(section_ref).upper() == "46"
+        and page_number == 24
+    ):
+        return (
+            "The source OCR appears to read '216'. "
+            "Targeted inspection identifies this provision "
+            "as section 46, Appointment of amicus curiae "
+            "and seeking expert opinion. Original source "
+            "text has not been rewritten."
+        )
+
+    if (
+        _is_historical_peca(document_id)
+        and str(section_ref).upper() == "4"
+        and page_number == 6
+    ):
+        return (
+            "The section 4 heading was recovered from a "
+            "verified OCR pattern. The original OCR heading "
+            "and provision text have not been rewritten."
         )
 
     return None
@@ -334,7 +449,6 @@ def _classify_amendment_clause(clause_text, clause_heading=None):
 # METADATA AND CHUNK CREATION
 # ---------------------------------------------------------
 
-
 def _make_chunk(
     text,
     metadata,
@@ -355,7 +469,6 @@ def _make_chunk(
             f"Chunk exceeds configured limit: {len(text)} characters."
         )
 
-    # Copy source metadata but do not retain the original page text.
     chunk_metadata = deepcopy(metadata)
     chunk_metadata.pop("text", None)
 
@@ -376,7 +489,6 @@ def _make_chunk(
     if ocr_correction_note:
         chunk_metadata["ocr_correction_note"] = ocr_correction_note
 
-    # Explicitly assign chunk text AFTER source metadata.
     chunk = {
         **deepcopy(metadata),
         "text": text,
@@ -403,7 +515,6 @@ def _make_chunk(
     return chunk
 
 
-
 def _combine_fragments(fragments):
     text_parts = []
     page_numbers = []
@@ -421,7 +532,9 @@ def _combine_fragments(fragments):
             page_numbers.append(page_number)
 
         if not first_metadata:
-            first_metadata = deepcopy(fragment.get("metadata", {}))
+            first_metadata = deepcopy(
+                fragment.get("metadata", {})
+            )
 
     return "\n\n".join(text_parts), page_numbers, first_metadata
 
@@ -444,8 +557,12 @@ def _append_unique_chunks(
     Append distinct chunks.
 
     Duplicate detection is scoped to the same provision/clause.
-    Identical text in different legal provisions is retained.
+    Exact duplicates differing only in whitespace or case
+    are treated as duplicates.
+
+    Legitimate overlapping chunks are retained.
     """
+
     for piece in pieces:
         piece = str(piece or "").strip()
 
@@ -453,7 +570,13 @@ def _append_unique_chunks(
             continue
 
         if len(piece) > DEFAULT_MAX_CHARS:
-            raise ValueError("Final chunk exceeds 1200 characters.")
+            raise ValueError(
+                "Final chunk exceeds 1200 characters."
+            )
+
+        normalised_piece = " ".join(
+            piece.split()
+        ).casefold()
 
         digest_input = (
             str(metadata.get("document_id", ""))
@@ -462,7 +585,7 @@ def _append_unique_chunks(
             + "|"
             + str(amendment_clause)
             + "|"
-            + piece
+            + normalised_piece
         )
 
         digest = hashlib.sha256(
@@ -534,25 +657,78 @@ def _split_provision_document(pages, max_chars, overlap_chars):
         if _should_skip_page(page):
             continue
 
-        text = _normalise_newlines(page.get("text", ""))
+        page_number = page.get("page_number")
+
+        text = _normalise_newlines(
+            page.get("text", "")
+        )
 
         if not text.strip():
             continue
 
-        lines = _merge_split_heading_lines(text.splitlines())
-        current_lines = []
+        # Exclude unrelated Banks Act material on historical page 27.
+        text = _truncate_historical_page(
+            text,
+            document_id,
+            page_number
+        )
 
-        for line in lines:
+        if not text.strip():
+            continue
+
+        lines = _merge_split_heading_lines(
+            text.splitlines()
+        )
+
+        current_lines = []
+        i = 0
+
+        while i < len(lines):
+            line = lines[i]
+
+            # Recover the verified Section 4 OCR boundary.
+            if (
+                i + 1 < len(lines)
+                and _is_recovered_section_4(
+                    line,
+                    lines[i + 1],
+                    document_id,
+                    page_number
+                )
+            ):
+                following_line = lines[i + 1]
+
+                save_page_fragment(page, current_lines)
+                current_lines = []
+
+                flush_provision()
+
+                active_ref = "4"
+                active_heading = following_line.strip()
+
+                # Keep original OCR text unchanged.
+                current_lines = [
+                    line,
+                    following_line
+                ]
+
+                i += 2
+                continue
+
             match = SECTION_HEADING_RE.match(line)
 
             if match:
                 candidate_ref = match.group(1).upper()
                 candidate_heading = match.group(2).strip()
 
-                # Four-digit years are not legal section numbers.
-                if candidate_ref.isdigit() and len(candidate_ref) > 3:
+                if (
+                    candidate_ref.isdigit()
+                    and len(candidate_ref) > 3
+                ):
                     if active_ref is not None:
                         current_lines.append(line)
+
+                    i += 1
                     continue
 
                 save_page_fragment(page, current_lines)
@@ -563,10 +739,14 @@ def _split_provision_document(pages, max_chars, overlap_chars):
                 active_ref = candidate_ref
                 active_heading = candidate_heading or None
                 current_lines = [line]
+
+                i += 1
                 continue
 
             if active_ref is not None:
                 current_lines.append(line)
+
+            i += 1
 
         save_page_fragment(page, current_lines)
 
@@ -584,7 +764,9 @@ def _split_provision_document(pages, max_chars, overlap_chars):
             continue
 
         original_ref = provision["section_ref"]
-        first_page = page_numbers[0] if page_numbers else None
+        first_page = (
+            page_numbers[0] if page_numbers else None
+        )
 
         final_ref = _correct_known_ocr_reference(
             original_ref,
@@ -662,12 +844,17 @@ def _split_amendment_document(pages, max_chars, overlap_chars):
         if _should_skip_page(page):
             continue
 
-        text = _normalise_newlines(page.get("text", ""))
+        text = _normalise_newlines(
+            page.get("text", "")
+        )
 
         if not text.strip():
             continue
 
-        lines = _merge_split_heading_lines(text.splitlines())
+        lines = _merge_split_heading_lines(
+            text.splitlines()
+        )
+
         current_lines = []
 
         for line in lines:
@@ -709,8 +896,13 @@ def _split_amendment_document(pages, max_chars, overlap_chars):
         if not combined_text:
             continue
 
-        clause_number = str(clause["amendment_clause"]["number"])
-        clause_heading = clause["amendment_clause"]["heading"]
+        clause_number = str(
+            clause["amendment_clause"]["number"]
+        )
+
+        clause_heading = (
+            clause["amendment_clause"]["heading"]
+        )
 
         namespace, confident_peca = _classify_amendment_clause(
             combined_text,
@@ -759,11 +951,14 @@ def split_into_chunks(
     The returned chunk dictionaries preserve the existing
     top-level and nested metadata interface.
     """
+
     if not pages:
         return []
 
     if max_chars <= 0:
-        raise ValueError("max_chars must be greater than zero.")
+        raise ValueError(
+            "max_chars must be greater than zero."
+        )
 
     if overlap_chars < 0 or overlap_chars >= max_chars:
         raise ValueError(
@@ -785,7 +980,9 @@ def split_into_chunks(
 
     # Final independent validation of every emitted chunk.
     for index, chunk in enumerate(chunks):
-        actual_length = len(chunk.get("text", ""))
+        actual_length = len(
+            chunk.get("text", "")
+        )
 
         if actual_length > max_chars:
             raise RuntimeError(
