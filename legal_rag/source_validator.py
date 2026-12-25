@@ -1,71 +1,108 @@
 
 """
-Source eligibility checks for EvidenceShield PK.
+Source validation and retrieval eligibility for EvidenceShield PK.
 
-Current and historical documents follow separate approval paths.
+Supported source tiers:
+- primary_consolidated
+- amendment_2025
+- amendment_2023
+- historical_baseline
+
+Processing approval does not automatically make a document
+eligible for current-law retrieval.
 """
 
-APPROVED_CURRENT_STATUSES = {
-    "in_force",
-    "amended_and_in_force",
+CURRENT_RETRIEVAL_TIERS = {
+    "primary_consolidated",
+    "amendment_2025",
+    "amendment_2023",
 }
 
-APPROVED_HISTORICAL_STATUSES = {
-    "repealed",
-    "expired",
-    "superseded",
-    "historical",
+HISTORICAL_RETRIEVAL_TIERS = {
+    "historical_baseline",
 }
 
+VALID_SOURCE_TIERS = (
+    CURRENT_RETRIEVAL_TIERS | HISTORICAL_RETRIEVAL_TIERS
+)
 
-def is_eligible_source(document, include_historical=False):
+
+def get_source_tier(document):
+    """Return the normalized source tier."""
+    if not isinstance(document, dict):
+        return ""
+
+    return str(document.get("source_tier", "")).strip().lower()
+
+
+def is_source_approved_for_processing(document):
     """
-    Check whether a document is approved for retrieval.
+    Check whether a source is approved for backend ingestion.
 
-    Current mode:
-        Requires current retrieval approval.
+    This is separate from approval for legal retrieval.
+    """
+    if not isinstance(document, dict):
+        return False
+
+    return (
+        document.get("approved_for_processing") is True
+        and get_source_tier(document) in VALID_SOURCE_TIERS
+    )
+
+
+def is_eligible_source(
+    document,
+    include_historical=False,
+):
+    """
+    Determine whether a document can enter a retrieval collection.
+
+    Default mode:
+        Primary consolidated and amendment sources only.
 
     Historical mode:
-        Requires separate historical retrieval approval.
+        Historical baseline only.
+
+    All sources must pass identity, legal-status and
+    retrieval-approval checks.
     """
 
     if not isinstance(document, dict):
         return False
 
-    if document.get("legal_status_verified") is not True:
+    if not is_source_approved_for_processing(document):
         return False
 
     if document.get("source_identity_verified") is not True:
         return False
 
-    legal_status = str(
-        document.get("legal_status", "")
-    ).strip().lower()
+    if document.get("legal_status_verified") is not True:
+        return False
+
+    tier = get_source_tier(document)
 
     if include_historical:
+        return (
+            tier in HISTORICAL_RETRIEVAL_TIERS
+            and document.get(
+                "approved_for_historical_retrieval"
+            ) is True
+        )
 
-        if document.get("approved_for_historical_retrieval") is not True:
-            return False
-
-        if document.get("is_historical_only") is not True:
-            return False
-
-        return legal_status in APPROVED_HISTORICAL_STATUSES
-
-    if document.get("approved_for_default_retrieval") is not True:
-        return False
-
-    if document.get("is_historical_only") is True:
-        return False
-
-    return legal_status in APPROVED_CURRENT_STATUSES
+    return (
+        tier in CURRENT_RETRIEVAL_TIERS
+        and document.get(
+            "approved_for_default_retrieval"
+        ) is True
+        and document.get("is_historical_only") is not True
+    )
 
 
 def filter_eligible_sources(
     documents,
     include_historical=False,
 ):
-    """Return documents eligible for the requested retrieval mode."""
+    """Return only sources eligible for the selected retrieval mode."""
 
     if not isinstance(documents, list):
         return []
@@ -84,10 +121,13 @@ def get_source_status_message(
     document,
     include_historical=False,
 ):
-    """Explain why a document is or is not eligible."""
+    """Explain why a source is or is not eligible."""
 
     if not isinstance(document, dict):
         return "Invalid document metadata."
+
+    if not is_source_approved_for_processing(document):
+        return "Source has not been approved for backend processing or has an invalid source tier."
 
     if document.get("source_identity_verified") is not True:
         return "Source identity has not been verified."
@@ -95,30 +135,27 @@ def get_source_status_message(
     if document.get("legal_status_verified") is not True:
         return "Legal status has not been verified."
 
-    legal_status = str(
-        document.get("legal_status", "")
-    ).strip().lower()
+    tier = get_source_tier(document)
 
     if include_historical:
+        if tier not in HISTORICAL_RETRIEVAL_TIERS:
+            return "This source is not classified as historical baseline."
 
         if document.get("approved_for_historical_retrieval") is not True:
-            return "Document has not been approved for historical retrieval."
+            return "Historical retrieval approval is missing."
 
-        if document.get("is_historical_only") is not True:
-            return "Document is not classified as historical-only."
+        return "Eligible for historical retrieval."
 
-        if legal_status not in APPROVED_HISTORICAL_STATUSES:
-            return "Document does not have an approved historical legal status."
+    if tier in HISTORICAL_RETRIEVAL_TIERS:
+        return "Historical baseline; excluded from default retrieval."
 
-        return "Eligible for historical retrieval only."
+    if tier not in CURRENT_RETRIEVAL_TIERS:
+        return "Unsupported source tier."
 
     if document.get("is_historical_only") is True:
-        return "Historical document; excluded from current-law retrieval."
+        return "Historical-only source; excluded from default retrieval."
 
     if document.get("approved_for_default_retrieval") is not True:
-        return "Document has not been approved for current retrieval."
+        return "Default retrieval approval is missing."
 
-    if legal_status not in APPROVED_CURRENT_STATUSES:
-        return "Document is not marked as verified current legislation."
-
-    return "Eligible for current retrieval."
+    return "Eligible for default retrieval."
