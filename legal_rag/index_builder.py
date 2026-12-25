@@ -124,17 +124,30 @@ def validate_chunk_for_index(chunk, include_historical=False):
     if metadata.get("official_provenance_verified") is not True:
         return False
 
+    # Validate default and historical retrieval separately.
     if not include_historical:
+
         if metadata.get("approved_for_default_retrieval") is not True:
             return False
 
         if metadata.get("historical_only") is True:
             return False
 
+        if chunk.get("historical_only") is True:
+            return False
+
     else:
+
         if metadata.get("approved_for_historical_retrieval") is not True:
             return False
 
+        if metadata.get("historical_only") is not True:
+            return False
+
+        if chunk.get("historical_only") is not True:
+            return False
+
+    # Reject chunks requiring manual review.
     if chunk.get("review_required") is True:
         return False
 
@@ -243,7 +256,6 @@ def build_legal_index(
         print(f"SHA-256 verified: {filename}")
 
         # Preserve the complete manifest record.
-        # The loader expects the manifest fields directly.
         source_metadata = dict(document)
 
         # Add verified runtime values without replacing
