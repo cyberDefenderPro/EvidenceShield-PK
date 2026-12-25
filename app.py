@@ -601,18 +601,11 @@ def show_dashboard(user):
 # PAKISTANI LEGAL ASSISTANT
 # ---------------------------------------------------------
 
+# ---------------------------------------------------------
+# PAKISTANI LEGAL ASSISTANT
+# ---------------------------------------------------------
+
 def show_legal_assistant(user):
-    st.title("⚖️ Pakistani Legal Assistant")
-
-    st.caption(
-        "AI-assisted legal information retrieval for Pakistani cybercrime legislation."
-    )
-
-    st.info(
-        "This assistant is designed to retrieve relevant legal passages "
-        "and explain them in plain language. Its answers must be based "
-        "on the available legal knowledge base."
-    )
 
     try:
         from legal_assistant import render_legal_assistant
@@ -624,16 +617,16 @@ def show_legal_assistant(user):
 
     except ModuleNotFoundError as error:
         st.error(
-            "The Legal Assistant module or one of its required dependencies "
-            "could not be loaded."
+            "The Legal Assistant module or one of its required "
+            "dependencies could not be loaded."
         )
 
         st.caption(f"Missing module: {error.name}")
 
         st.warning(
             "The other EvidenceShield PK modules remain available. "
-            "The Legal Assistant will become available after its required "
-            "files and dependencies are added."
+            "The Legal Assistant will become available after its "
+            "required files and dependencies are added."
         )
 
     except Exception as error:
@@ -642,13 +635,12 @@ def show_legal_assistant(user):
         )
 
         st.caption(
-            "Please check the Legal Assistant configuration and application logs."
+            "Please check the Legal Assistant configuration "
+            "and application logs."
         )
 
         with st.expander("Technical error details"):
             st.code(str(error))
-
-
 # ---------------------------------------------------------
 # DOCUMENTATION REPORT
 # ---------------------------------------------------------
