@@ -1,414 +1,450 @@
 
-"""
-EvidenceShield PK - Legal Text Chunker
-
-Creates searchable legal passages while preserving:
-- Source identity and SHA-256
-- PDF page references
-- Legal source tiers
-- Statute namespaces
-- Amendment references
-- Verification and retrieval approval metadata
-
-Important:
-This module detects provision headings. It does NOT decide
-whether a provision belongs to PECA, QSO or PPC.
-"""
-
 import re
 from copy import deepcopy
-from typing import Any, Dict, List, Optional
 
 
-DEFAULT_MAX_CHARS = 1200
-DEFAULT_OVERLAP_CHARS = 150
-
-
-# Recognizes headings such as:
-# 2. Definitions
-# 2A. Establishment of Authority
-# 24A. Unauthorised use of identity information
-# 51. Power to manage information
-#
-# Also recognizes:
-# Section 2 - Definitions
-# SECTION 24A. ...
-SECTION_HEADING_PATTERN = re.compile(
-    r"""
-    ^\s*
-    (?:
-        SECTION\s+
-    )?
-    (?P<section>\d+[A-Z]?)
-    \s*
-    [.)]
-    \s*
-    (?P<heading>\S.*)?
-    $
-    """,
-    re.IGNORECASE | re.VERBOSE,
+# Recognizes numbered statutory headings, for example:
+# 1. Short title...
+# 2. Definitions...
+# 22A. Cyberbullying...
+NUMBERED_HEADING_RE = re.compile(
+    r"^\s*(\d{1,3}[A-Z]?)\s*\.\s+(.{3,})$",
+    re.IGNORECASE,
 )
 
-EXPLICIT_SECTION_PATTERN = re.compile(
-    r"""
-    ^\s*
-    SECTION\s+
-    (?P<section>\d+[A-Z]?)
-    \s*
-    (?:
-        [.:)\-–—]\s*
-    )?
-    (?P<heading>.*)
-    $
-    """,
-    re.IGNORECASE | re.VERBOSE,
+# Recognizes explicit references such as:
+# Section 30
+# section 2(1)
+EXPLICIT_SECTION_RE = re.compile(
+    r"\bsection\s+(\d{1,3}[A-Z]?)\b",
+    re.IGNORECASE,
 )
 
+# Avoid treating Gazette page labels and ordinary years as sections.
+YEAR_RE = re.compile(r"^(?:18|19|20)\d{2}$")
 
-def _normalise_text(text: str) -> str:
-    """Normalize whitespace without removing legal wording."""
 
-    if not isinstance(text, str):
-        return ""
-
-    text = text.replace("\x00", " ")
-    text = text.replace("\ufeff", " ")
-
-    # Normalize Windows and old Mac line endings.
+def _normalise_lines(text):
+    """Normalize line endings while preserving provision boundaries."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("\x0c", "\n")
+    text = re.sub(r"[ \t]+", " ", text)
 
-    # Normalize spaces and tabs within lines.
-    lines = [
-        re.sub(r"[ \t]+", " ", line).strip()
-        for line in text.split("\n")
-    ]
+    lines = []
+    for line in text.split("\n"):
+        line = line.strip()
+        if line:
+            lines.append(line)
 
-    # Keep paragraph boundaries but remove excessive blank lines.
-    normalized = "\n".join(lines)
-    normalized = re.sub(r"\n{3,}", "\n\n", normalized)
-
-    return normalized.strip()
+    return lines
 
 
-def _detect_section_heading(line: str) -> Optional[Dict[str, str]]:
+def _should_skip_page(page, lines):
     """
-    Identify a likely top-level statutory section heading.
-
-    Subsections such as (1), (2), (a) are deliberately not
-    treated as new top-level sections.
+    Exclude contents pages from the consolidated candidate.
+    Other source documents are not excluded by this rule.
     """
+    document_id = str(page.get("document_id", ""))
+    page_number = page.get("page_number")
 
-    line = line.strip()
+    if (
+        document_id == "PECA-CONSOLIDATED-CANDIDATE"
+        and isinstance(page_number, int)
+        and page_number <= 5
+    ):
+        return True
 
-    if not line:
-        return None
+    joined = " ".join(lines).upper()
 
-    # Ignore common page-number-only lines.
-    if re.fullmatch(r"(?:page\s*)?\d+", line, re.IGNORECASE):
-        return None
+    # Generic contents-page detection.
+    if "CONTENTS" in joined:
+        provision_text = bool(
+            re.search(
+                r"\bACT NO\.\s*(?:XL|[IVXLC]+)\b",
+                joined,
+            )
+        )
+        if not provision_text:
+            return True
 
-    explicit_match = EXPLICIT_SECTION_PATTERN.match(line)
+    return False
 
-    if explicit_match:
-        return {
-            "section_ref": explicit_match.group("section").upper(),
-            "section_heading": (
-                explicit_match.group("heading") or ""
-            ).strip(),
-        }
 
-    match = SECTION_HEADING_PATTERN.match(line)
+def _detect_numbered_heading(line):
+    """Return a numbered provision heading, if present."""
+    match = NUMBERED_HEADING_RE.match(line)
 
     if not match:
         return None
 
-    heading = (match.group("heading") or "").strip()
+    number = match.group(1).upper()
+    heading = match.group(2).strip()
 
-    # Avoid treating a bare numbered line as a provision heading.
-    if not heading:
+    if YEAR_RE.match(number):
         return None
 
-    # A heading should normally begin with a word, not another
-    # punctuation mark or a long numeric expression.
-    if not re.search(r"[A-Za-z]", heading):
+    # Avoid treating isolated numbers or short page labels as headings.
+    if len(heading) < 3:
         return None
 
-    return {
-        "section_ref": match.group("section").upper(),
-        "section_heading": heading,
-    }
+    return number, heading
 
 
-def _split_page_into_sections(
-    page_text: str,
-) -> List[Dict[str, Any]]:
+def _correct_known_ocr_reference(
+    document_id,
+    section_number,
+    heading,
+):
     """
-    Split one PDF page into provision-oriented text segments.
-
-    If a section continues onto another page, the next page's
-    continuation is retained as a separate segment with the
-    section marked as unknown unless its heading appears again.
+    Correct only the confidently identified historical OCR error.
+    The original extracted text is never changed.
     """
+    if (
+        document_id == "PECA-2016-HISTORICAL"
+        and section_number == "1E"
+        and re.search(
+            r"tampering.*communication equipment",
+            heading,
+            re.IGNORECASE,
+        )
+    ):
+        return "18", "OCR reference 1E mapped to section 18"
 
-    lines = page_text.splitlines()
-
-    segments = []
-    current_lines = []
-    current_section = None
-    current_heading = None
-
-    for line in lines:
-
-        heading = _detect_section_heading(line)
-
-        if heading:
-
-            # Save preceding content.
-            preceding_text = "\n".join(current_lines).strip()
-
-            if preceding_text:
-                segments.append({
-                    "text": preceding_text,
-                    "section_ref": current_section,
-                    "section_heading": current_heading,
-                })
-
-            # Start a new section.
-            current_lines = [line]
-            current_section = heading["section_ref"]
-            current_heading = heading["section_heading"]
-
-        else:
-            current_lines.append(line)
-
-    # Save final segment.
-    final_text = "\n".join(current_lines).strip()
-
-    if final_text:
-        segments.append({
-            "text": final_text,
-            "section_ref": current_section,
-            "section_heading": current_heading,
-        })
-
-    return segments
+    return section_number, None
 
 
-def _split_long_text(
-    text: str,
-    max_chars: int,
-    overlap_chars: int,
-) -> List[str]:
+def _get_affected_sections(heading):
+    """Identify PECA provisions referred to by amendment clauses."""
+    results = []
+
+    for match in EXPLICIT_SECTION_RE.finditer(heading):
+        number = match.group(1).upper()
+        if number not in results:
+            results.append(number)
+
+    return results
+
+
+def _split_text_safely(text, max_chars, overlap_chars):
     """
-    Split long text into bounded chunks.
-
-    Attempts to split at paragraph or sentence boundaries.
-    Overlap is kept within the same section segment.
+    Split long text near paragraph or sentence boundaries.
+    Avoid arbitrary splitting where a reasonable boundary is available.
     """
-
     text = text.strip()
-
-    if not text:
-        return []
 
     if len(text) <= max_chars:
         return [text]
 
     chunks = []
     start = 0
-    text_length = len(text)
 
-    while start < text_length:
+    while start < len(text):
+        end = min(start + max_chars, len(text))
 
-        end = min(start + max_chars, text_length)
+        if end < len(text):
+            search_start = start + int(max_chars * 0.65)
 
-        if end < text_length:
-            # Prefer paragraph boundary.
-            boundary = text.rfind("\n\n", start, end)
+            boundary = max(
+                text.rfind("\n", search_start, end),
+                text.rfind(". ", search_start, end),
+                text.rfind("; ", search_start, end),
+            )
 
-            # Otherwise prefer line boundary.
-            if boundary <= start:
-                boundary = text.rfind("\n", start, end)
+            if boundary > start:
+                end = boundary + 1
 
-            # Otherwise prefer sentence boundary.
-            if boundary <= start:
-                boundary = text.rfind(". ", start, end)
+        piece = text[start:end].strip()
 
-                if boundary > start:
-                    boundary += 1
+        if piece:
+            chunks.append(piece)
 
-            # Do not create extremely short chunks.
-            if boundary > start + int(max_chars * 0.5):
-                end = boundary
-
-        chunk_text = text[start:end].strip()
-
-        if chunk_text:
-            chunks.append(chunk_text)
-
-        if end >= text_length:
+        if end >= len(text):
             break
 
-        next_start = max(0, end - overlap_chars)
-
-        # Ensure forward progress.
-        if next_start <= start:
-            next_start = end
-
-        start = next_start
+        start = max(0, end - overlap_chars)
 
     return chunks
 
 
-def _build_chunk_metadata(
-    page: Dict[str, Any],
-    section_ref: Optional[str],
-    section_heading: Optional[str],
-    chunk_number: int,
-) -> Dict[str, Any]:
-    """Preserve the source metadata required by downstream modules."""
-
-    metadata = deepcopy(page)
-
-    # Remove full page text from metadata; it is stored separately.
-    metadata.pop("text", None)
-
-    metadata.update({
-        "section_ref": section_ref or "Unspecified section",
-        "section_heading": section_heading,
-        "chunk_number": chunk_number,
-
-        # Keep the source namespace unchanged.
-        # Mixed-statute sources require later provision-level review.
-        "statute_namespace": page.get(
-            "statute_namespace",
-            "UNCLASSIFIED",
-        ),
-
-        "source_tier": page.get(
-            "source_tier",
-            "unverified",
-        ),
-
-        "source_sha256": page.get(
-            "source_sha256",
-            page.get("sha256_hash"),
-        ),
-
-        "historical_only": page.get(
-            "historical_only",
-            False,
-        ),
-    })
-
-    return metadata
-
-
 def split_into_chunks(
-    pages: List[Dict[str, Any]],
-    max_chars: int = DEFAULT_MAX_CHARS,
-    overlap_chars: int = DEFAULT_OVERLAP_CHARS,
-) -> List[Dict[str, Any]]:
+    pages,
+    max_chars=1200,
+    overlap_chars=150,
+):
     """
-    Convert extracted document pages into searchable chunks.
+    Create provision-aware legal chunks.
 
-    Parameters
-    ----------
-    pages:
-        Output from document_loader.load_document().
-
-    max_chars:
-        Maximum approximate characters per chunk.
-
-    overlap_chars:
-        Character overlap between chunks belonging to the
-        same provision segment.
-
-    Returns
-    -------
-    List of dictionaries. Each dictionary contains:
-        text
-        metadata
-        document_id
-        filename
-        page_number
-        section_ref
-        source_tier
-        statute_namespace
-        source_sha256
-        and other preserved metadata.
-
-    Both nested metadata and top-level metadata are supplied
-    to maintain compatibility with existing consumers.
+    Features:
+    - Preserves source metadata.
+    - Carries section references across PDF pages.
+    - Excludes contents pages from the consolidated candidate.
+    - Avoids interpreting years as section numbers.
+    - Separates amendment clause references from affected sections.
+    - Corrects one confirmed historical OCR reference in metadata only.
     """
 
-    if not isinstance(pages, list):
-        raise TypeError("pages must be a list of dictionaries.")
-
-    if max_chars < 200:
-        raise ValueError("max_chars must be at least 200.")
-
-    if overlap_chars < 0:
-        raise ValueError("overlap_chars cannot be negative.")
-
-    if overlap_chars >= max_chars:
+    if not isinstance(max_chars, int) or max_chars < 200:
         raise ValueError(
-            "overlap_chars must be smaller than max_chars."
+            "max_chars must be an integer of at least 200."
+        )
+
+    if not isinstance(overlap_chars, int):
+        raise ValueError(
+            "overlap_chars must be an integer."
+        )
+
+    if overlap_chars < 0 or overlap_chars >= max_chars:
+        raise ValueError(
+            "overlap_chars must be non-negative "
+            "and smaller than max_chars."
         )
 
     all_chunks = []
-    global_chunk_number = 0
+
+    # State is maintained across pages of the same document.
+    current_section = "Unspecified section"
+    current_heading = None
+    current_amendment_clause = None
+    current_affected_sections = []
+    current_ocr_note = None
+
+    current_document_id = None
 
     for page in pages:
 
-        if not isinstance(page, dict):
+        document_id = page.get("document_id", "unknown")
+
+        # Reset section state when a new document begins.
+        if document_id != current_document_id:
+            current_document_id = document_id
+            current_section = "Unspecified section"
+            current_heading = None
+            current_amendment_clause = None
+            current_affected_sections = []
+            current_ocr_note = None
+
+        raw_text = page.get("text", "")
+
+        if not raw_text or not raw_text.strip():
             continue
 
-        page_text = _normalise_text(page.get("text", ""))
+        lines = _normalise_lines(raw_text)
 
-        if not page_text:
+        if not lines:
             continue
 
-        section_segments = _split_page_into_sections(page_text)
+        if _should_skip_page(page, lines):
+            continue
 
-        for segment in section_segments:
+        # Group lines by the active provision.
+        groups = []
+        active_lines = []
 
-            segment_text = segment["text"].strip()
+        def flush_active_lines():
+            if active_lines:
+                groups.append({
+                    "lines": list(active_lines),
+                    "section_ref": current_section,
+                    "section_heading": current_heading,
+                    "amendment_clause": current_amendment_clause,
+                    "affected_sections": list(
+                        current_affected_sections
+                    ),
+                    "ocr_note": current_ocr_note,
+                })
+                active_lines.clear()
 
-            if not segment_text:
-                continue
+        for line in lines:
 
-            text_parts = _split_long_text(
-                text=segment_text,
-                max_chars=max_chars,
-                overlap_chars=overlap_chars,
-            )
+            detected = _detect_numbered_heading(line)
 
-            for part_number, chunk_text in enumerate(
-                text_parts,
-                start=1,
-            ):
+            if detected:
+                number, heading = detected
 
-                global_chunk_number += 1
+                # Amendment documents have numbered amendment clauses.
+                tier = str(
+                    page.get(
+                        "source_tier",
+                        page.get("document_tier", ""),
+                    )
+                ).lower()
 
-                metadata = _build_chunk_metadata(
-                    page=page,
-                    section_ref=segment.get("section_ref"),
-                    section_heading=segment.get("section_heading"),
-                    chunk_number=global_chunk_number,
+                is_amendment_document = (
+                    "amendment" in tier
+                    or document_id in [
+                        "PECA-AMENDMENT-2025",
+                        "CRIMINAL-LAWS-AMENDMENT-2023",
+                    ]
                 )
 
-                metadata["part_number"] = part_number
-                metadata["parts_in_segment"] = len(text_parts)
+                # A clause heading such as:
+                # 2. Amendment of section 2, Act XL of 2016.
+                is_amendment_clause = (
+                    is_amendment_document
+                    and re.search(
+                        r"\bamendment of section\b",
+                        heading,
+                        re.IGNORECASE,
+                    )
+                )
+
+                if is_amendment_clause:
+                    flush_active_lines()
+
+                    current_amendment_clause = number
+                    current_section = (
+                        f"Amendment clause {number}"
+                    )
+                    current_heading = heading
+                    current_affected_sections = (
+                        _get_affected_sections(heading)
+                    )
+                    current_ocr_note = None
+
+                    active_lines.append(line)
+                    continue
+
+                # A genuine numbered provision or inserted provision.
+                flush_active_lines()
+
+                corrected_number, ocr_note = (
+                    _correct_known_ocr_reference(
+                        document_id,
+                        number,
+                        heading,
+                    )
+                )
+
+                current_section = corrected_number
+                current_heading = heading
+                current_ocr_note = ocr_note
+
+                # Retain amendment-clause context where applicable.
+                current_affected_sections = (
+                    [corrected_number]
+                    if is_amendment_document
+                    else []
+                )
+
+                active_lines.append(line)
+                continue
+
+            # Keep ordinary text with the currently active provision.
+            active_lines.append(line)
+
+        flush_active_lines()
+
+        # If a page contains text but no detectable new heading,
+        # it remains attached to the last known provision.
+        for group in groups:
+
+            group_text = "\n".join(group["lines"]).strip()
+
+            if not group_text:
+                continue
+
+            pieces = _split_text_safely(
+                group_text,
+                max_chars,
+                overlap_chars,
+            )
+
+            for piece in pieces:
+
+                metadata = deepcopy(page)
+
+                chunk_number = len(all_chunks) + 1
 
                 chunk = {
-                    "text": chunk_text,
-                    "metadata": metadata,
+                    "chunk_id": (
+                        f"{document_id}_{chunk_number}"
+                    ),
+                    "text": piece,
+
+                    # Source location
+                    "document_id": page.get("document_id"),
+                    "document_title": page.get(
+                        "document_title"
+                    ),
+                    "filename": page.get("filename"),
+                    "page_number": page.get("page_number"),
+                    "paragraph_number": page.get(
+                        "paragraph_number"
+                    ),
+
+                    # Provision metadata
+                    "section_ref": group["section_ref"],
+                    "section_reference": group["section_ref"],
+                    "section_heading": group["section_heading"],
+
+                    # Amendment metadata
+                    "amendment_clause": group[
+                        "amendment_clause"
+                    ],
+                    "affected_section_references": group[
+                        "affected_sections"
+                    ],
+
+                    # Source and legal metadata
+                    "legal_status": page.get(
+                        "legal_status",
+                        "unverified",
+                    ),
+                    "source_tier": page.get(
+                        "source_tier",
+                        page.get("document_tier", "unverified"),
+                    ),
+                    "document_tier": page.get(
+                        "document_tier",
+                        page.get("source_tier", "unverified"),
+                    ),
+                    "statute_namespace": page.get(
+                        "statute_namespace",
+                        "unclassified",
+                    ),
+                    "source_verification": page.get(
+                        "source_verification",
+                        "unverified",
+                    ),
+                    "source_identity_verified": page.get(
+                        "source_identity_verified",
+                        False,
+                    ),
+                    "official_provenance_verified": page.get(
+                        "official_provenance_verified",
+                        False,
+                    ),
+                    "legal_status_verified": page.get(
+                        "legal_status_verified",
+                        False,
+                    ),
+                    "approved_for_processing": page.get(
+                        "approved_for_processing",
+                        False,
+                    ),
+                    "approved_for_default_retrieval": page.get(
+                        "approved_for_default_retrieval",
+                        False,
+                    ),
+                    "approved_for_historical_retrieval": page.get(
+                        "approved_for_historical_retrieval",
+                        False,
+                    ),
+                    "historical_only": page.get(
+                        "historical_only",
+                        page.get("is_historical_only", False),
+                    ),
+                    "source_sha256": page.get("source_sha256"),
+                    "source_url": page.get("source_url"),
+                    "exclude_pages": page.get("exclude_pages", []),
+
+                    # Audit information
+                    "ocr_correction_note": group["ocr_note"],
+                    "text_warning": page.get("text_warning"),
                 }
 
-                # Also expose metadata at top level for compatibility
-                # with existing index-building code.
-                chunk.update(metadata)
+                # Preserve any additional loader metadata.
+                chunk["source_metadata"] = metadata
 
                 all_chunks.append(chunk)
 
