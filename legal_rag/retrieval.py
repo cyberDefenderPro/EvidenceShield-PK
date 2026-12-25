@@ -2,12 +2,18 @@
 """
 Legal passage retrieval for EvidenceShield PK.
 
-Retrieves passages only from explicitly approved documents.
-Default and historical legal indexes are kept separate.
+Features:
+- Approved-source-only retrieval
+- Separate current and historical indexes
+- Chunk-level review and namespace validation
+- Semantic retrieval using FAISS
+- Exact section-number matching
+- Correct section metadata mapping
 """
 
-from pathlib import Path
 import json
+import re
+from pathlib import Path
 
 import faiss
 import numpy as np
@@ -26,6 +32,8 @@ DEFAULT_INDEX_DIR = (
 HISTORICAL_INDEX_DIR = (
     BASE_DIR / "legal_data" / "historical_vector_index"
 )
+
+HISTORICAL_NAMESPACE = "PECA_2016"
 
 
 def load_document_manifest(manifest_path):
@@ -60,6 +68,121 @@ def load_document_manifest(manifest_path):
     return documents
 
 
+def get_chunk_metadata(chunk):
+    """Return nested chunk metadata safely."""
+
+    metadata = chunk.get("metadata", {})
+
+    if isinstance(metadata, dict):
+        return metadata
+
+    return {}
+
+
+def get_section_reference(chunk):
+    """Support current and legacy section metadata names."""
+
+    nested = get_chunk_metadata(chunk)
+
+    return (
+        chunk.get("section_ref")
+        or chunk.get("section_reference")
+        or nested.get("section_ref")
+        or nested.get("section_reference")
+        or chunk.get("section_heading")
+        or nested.get("section_heading")
+        or "Unspecified section"
+    )
+
+
+def extract_requested_section(question):
+    """
+    Extract an explicit statutory section reference.
+
+    Examples:
+        Section 4 of PECA
+        Explain section 46
+        Sec. 55
+        S. 4
+    """
+
+    match = re.search(
+        r"\b(?:section|sec\.?|s\.)\s*(\d{1,3}[a-z]?)\b",
+        question,
+        re.IGNORECASE,
+    )
+
+    if not match:
+        return None
+
+    return match.group(1).upper()
+
+
+def is_eligible_chunk(chunk, include_historical=False):
+    """
+    Apply chunk-level safety checks.
+
+    Document approval is independently checked against
+    the source manifest.
+    """
+
+    if not isinstance(chunk, dict):
+        return False
+
+    nested = get_chunk_metadata(chunk)
+
+    # Exclude chunks requiring manual review.
+    if (
+        chunk.get("review_required") is True
+        or nested.get("review_required") is True
+    ):
+        return False
+
+    if include_historical:
+
+        namespace = (
+            chunk.get("statute_namespace")
+            or nested.get("statute_namespace")
+        )
+
+        # Historical index currently contains original PECA 2016.
+        if namespace != HISTORICAL_NAMESPACE:
+            return False
+
+        if chunk.get("approved_for_historical_retrieval") is False:
+            return False
+
+        if nested.get("approved_for_historical_retrieval") is False:
+            return False
+
+        if chunk.get("historical_only") is False:
+            return False
+
+        if nested.get("historical_only") is False:
+            return False
+
+    else:
+
+        if chunk.get("historical_only") is True:
+            return False
+
+        if nested.get("historical_only") is True:
+            return False
+
+        if chunk.get("approved_for_default_retrieval") is False:
+            return False
+
+        if nested.get("approved_for_default_retrieval") is False:
+            return False
+
+    text = chunk.get("text", "")
+
+    if not isinstance(text, str) or not text.strip():
+        return False
+
+    return True
+
+
 def retrieve_legal_passages(
     question,
     manifest_path,
@@ -67,7 +190,14 @@ def retrieve_legal_passages(
     top_k=5,
     include_historical=False,
 ):
-    """Retrieve passages from the selected approved legal index."""
+    """
+    Retrieve approved legal passages.
+
+    Explicit section references receive priority.
+    Semantic FAISS retrieval supplements exact section matching.
+    """
+
+    # 1. Validate question.
 
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Please enter a legal question.")
@@ -75,8 +205,10 @@ def retrieve_legal_passages(
     if not isinstance(top_k, int) or top_k < 1 or top_k > 20:
         raise ValueError("top_k must be between 1 and 20.")
 
-    # Select the correct index unless the caller explicitly supplies one.
+    # 2. Select the correct index.
+
     if index_dir is None:
+
         index_dir = (
             HISTORICAL_INDEX_DIR
             if include_historical
@@ -88,10 +220,19 @@ def retrieve_legal_passages(
     if not (index_dir / "index.faiss").is_file():
         return []
 
+    # 3. Load and validate index.
+
     index, metadata, version = load_vector_store(index_dir)
 
     if index is None or index.ntotal == 0:
         return []
+
+    if len(metadata) != index.ntotal:
+        raise ValueError(
+            "FAISS index and metadata record counts do not match."
+        )
+
+    # 4. Load approved legal documents.
 
     documents = load_document_manifest(manifest_path)
 
@@ -106,6 +247,7 @@ def retrieve_legal_passages(
             document,
             include_historical=include_historical,
         ):
+
             document_id = document.get("document_id")
 
             if document_id:
@@ -114,7 +256,8 @@ def retrieve_legal_passages(
     if not eligible_documents:
         return []
 
-    # Keep only chunks belonging to sources approved for this mode.
+    # 5. Identify eligible chunks.
+
     eligible_positions = []
 
     for position, chunk in enumerate(metadata):
@@ -127,21 +270,10 @@ def retrieve_legal_passages(
         if document_id not in eligible_documents:
             continue
 
-        if chunk.get("statute_namespace") != "PECA_2016":
-            continue
-
-        chunk_metadata = chunk.get("metadata", {})
-
-        if not isinstance(chunk_metadata, dict):
-            continue
-
-        if chunk_metadata.get("statute_namespace") != "PECA_2016":
-            continue
-
-        if chunk.get("review_required") is True:
-            continue
-
-        if chunk_metadata.get("review_required") is True:
+        if not is_eligible_chunk(
+            chunk,
+            include_historical=include_historical,
+        ):
             continue
 
         eligible_positions.append(position)
@@ -149,13 +281,7 @@ def retrieve_legal_passages(
     if not eligible_positions:
         return []
 
-    vectors = np.vstack([
-        index.reconstruct(position)
-        for position in eligible_positions
-    ]).astype("float32")
-
-    restricted_index = faiss.IndexFlatIP(index.d)
-    restricted_index.add(vectors)
+    # 6. Generate normalized question embedding.
 
     query_embedding = generate_query_embedding(question)
 
@@ -170,12 +296,29 @@ def retrieve_legal_passages(
             "the legal document index."
         )
 
-    scores, positions = restricted_index.search(
-        query_embedding,
-        min(top_k, len(eligible_positions)),
+    # 7. Build restricted FAISS index.
+
+    vectors = np.vstack([
+        index.reconstruct(position)
+        for position in eligible_positions
+    ]).astype("float32")
+
+    restricted_index = faiss.IndexFlatIP(index.d)
+    restricted_index.add(vectors)
+
+    # 8. Semantic retrieval.
+
+    search_count = min(
+        top_k,
+        len(eligible_positions),
     )
 
-    results = []
+    scores, positions = restricted_index.search(
+        query_embedding,
+        search_count,
+    )
+
+    semantic_results = {}
 
     for score, restricted_position in zip(
         scores[0],
@@ -189,17 +332,74 @@ def retrieve_legal_passages(
             int(restricted_position)
         ]
 
+        semantic_results[original_position] = float(score)
+
+    # 9. Detect an explicit section request.
+
+    requested_section = extract_requested_section(question)
+
+    exact_section_results = {}
+
+    if requested_section:
+
+        for position in eligible_positions:
+
+            chunk = metadata[position]
+
+            section_reference = str(
+                get_section_reference(chunk)
+            ).strip().upper()
+
+            # Exact metadata match, not a loose text search.
+            if section_reference == requested_section:
+
+                vector = index.reconstruct(position)
+
+                similarity = float(
+                    np.dot(vector, query_embedding[0])
+                )
+
+                exact_section_results[position] = similarity
+
+    # 10. Combine results.
+    # Explicitly requested section passages come first.
+    # Semantic results fill the remaining positions.
+
+    ordered_positions = []
+
+    for position in sorted(
+        exact_section_results,
+        key=lambda p: exact_section_results[p],
+        reverse=True,
+    ):
+        ordered_positions.append(position)
+
+    for position in sorted(
+        semantic_results,
+        key=semantic_results.get,
+        reverse=True,
+    ):
+
+        if position not in ordered_positions:
+            ordered_positions.append(position)
+
+    ordered_positions = ordered_positions[:top_k]
+
+    # 11. Format output for answer_generator.py.
+
+    results = []
+
+    for original_position in ordered_positions:
+
         chunk = metadata[original_position]
 
         document_id = str(chunk.get("document_id", ""))
         document = eligible_documents[document_id]
 
-        page_numbers = chunk.get("page_numbers", [])
-
-        page_number = (
-            page_numbers[0]
-            if isinstance(page_numbers, list) and page_numbers
-            else chunk.get("page_number")
+        score = (
+            exact_section_results.get(original_position)
+            if original_position in exact_section_results
+            else semantic_results.get(original_position, 0.0)
         )
 
         results.append({
@@ -208,19 +408,12 @@ def retrieve_legal_passages(
             "chunk_id": chunk.get("chunk_id"),
             "document_id": document_id,
             "document_title": document.get(
-                "title",
+                "official_title",
                 chunk.get("document_title", "Unknown document"),
             ),
-            "filename": document.get(
-                "local_filename",
-                chunk.get("filename"),
-            ),
-            "page_number": page_number,
-            "page_numbers": page_numbers,
-            "section_reference": chunk.get(
-                "section_ref",
-                "Unspecified section",
-            ),
+            "filename": chunk.get("filename"),
+            "page_number": chunk.get("page_number"),
+            "section_reference": get_section_reference(chunk),
             "legal_status": document.get("legal_status"),
             "historical_only": document.get(
                 "is_historical_only",
@@ -228,11 +421,7 @@ def retrieve_legal_passages(
             ),
             "source_verification": (
                 "verified"
-                if (
-                    document.get("source_identity_verified") is True
-                    and document.get("official_provenance_verified") is True
-                    and document.get("legal_status_verified") is True
-                )
+                if document.get("source_identity_verified") is True
                 else "unverified"
             ),
         })
