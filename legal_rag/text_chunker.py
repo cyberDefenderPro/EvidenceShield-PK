@@ -334,6 +334,7 @@ def _classify_amendment_clause(clause_text, clause_heading=None):
 # METADATA AND CHUNK CREATION
 # ---------------------------------------------------------
 
+
 def _make_chunk(
     text,
     metadata,
@@ -347,12 +348,16 @@ def _make_chunk(
     review_required=False,
     ocr_correction_note=None
 ):
+    text = str(text or "")
+
     if len(text) > DEFAULT_MAX_CHARS:
         raise ValueError(
             f"Chunk exceeds configured limit: {len(text)} characters."
         )
 
+    # Copy source metadata but do not retain the original page text.
     chunk_metadata = deepcopy(metadata)
+    chunk_metadata.pop("text", None)
 
     chunk_metadata.update({
         "section_ref": section_ref,
@@ -360,9 +365,7 @@ def _make_chunk(
         "chunk_number": chunk_number,
         "page_numbers": list(page_numbers),
         "amendment_clause": amendment_clause,
-        "affected_section_references": (
-            list(affected_sections or [])
-        ),
+        "affected_section_references": list(affected_sections or []),
         "review_required": bool(review_required),
         "text_length": len(text),
     })
@@ -373,9 +376,10 @@ def _make_chunk(
     if ocr_correction_note:
         chunk_metadata["ocr_correction_note"] = ocr_correction_note
 
+    # Explicitly assign chunk text AFTER source metadata.
     chunk = {
-        "text": text,
         **deepcopy(metadata),
+        "text": text,
         "section_ref": section_ref,
         "section_heading": section_heading,
         "chunk_number": chunk_number,
@@ -397,6 +401,7 @@ def _make_chunk(
         chunk["ocr_correction_note"] = ocr_correction_note
 
     return chunk
+
 
 
 def _combine_fragments(fragments):
