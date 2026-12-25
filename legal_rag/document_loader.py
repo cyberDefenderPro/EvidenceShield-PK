@@ -94,10 +94,13 @@ def _build_page_metadata(
             False,
         ),
         "source_sha256": metadata.get(
-            "sha256_hash",
+            "source_sha256",
             metadata.get(
-                "expected_sha256",
-                metadata.get("sha256"),
+                "sha256_hash",
+                metadata.get(
+                    "expected_sha256",
+                    metadata.get("sha256"),
+                ),
             ),
         ),
 
