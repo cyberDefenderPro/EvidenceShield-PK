@@ -3,10 +3,11 @@
 Legal passage retrieval for EvidenceShield PK.
 
 Retrieves passages only from explicitly approved documents.
-Uses the validated vector-store loader.
+Default and historical legal indexes are kept separate.
 """
 
 from pathlib import Path
+import json
 
 import faiss
 import numpy as np
@@ -22,11 +23,13 @@ DEFAULT_INDEX_DIR = (
     BASE_DIR / "legal_data" / "vector_index"
 )
 
+HISTORICAL_INDEX_DIR = (
+    BASE_DIR / "legal_data" / "historical_vector_index"
+)
+
 
 def load_document_manifest(manifest_path):
     """Load legal document metadata from the JSON manifest."""
-
-    import json
 
     manifest_path = Path(manifest_path)
 
@@ -64,7 +67,7 @@ def retrieve_legal_passages(
     top_k=5,
     include_historical=False,
 ):
-    """Retrieve passages from approved legal documents."""
+    """Retrieve passages from the selected approved legal index."""
 
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Please enter a legal question.")
@@ -72,12 +75,19 @@ def retrieve_legal_passages(
     if not isinstance(top_k, int) or top_k < 1 or top_k > 20:
         raise ValueError("top_k must be between 1 and 20.")
 
-    index_dir = Path(index_dir or DEFAULT_INDEX_DIR)
+    # Select the correct index unless the caller explicitly supplies one.
+    if index_dir is None:
+        index_dir = (
+            HISTORICAL_INDEX_DIR
+            if include_historical
+            else DEFAULT_INDEX_DIR
+        )
+
+    index_dir = Path(index_dir)
 
     if not (index_dir / "index.faiss").is_file():
         return []
 
-    # Validate index, metadata and recorded file hashes.
     index, metadata, version = load_vector_store(index_dir)
 
     if index is None or index.ntotal == 0:
@@ -96,7 +106,6 @@ def retrieve_legal_passages(
             document,
             include_historical=include_historical,
         ):
-
             document_id = document.get("document_id")
 
             if document_id:
@@ -105,6 +114,7 @@ def retrieve_legal_passages(
     if not eligible_documents:
         return []
 
+    # Keep only chunks belonging to sources approved for this mode.
     eligible_positions = []
 
     for position, chunk in enumerate(metadata):
@@ -114,8 +124,27 @@ def retrieve_legal_passages(
 
         document_id = str(chunk.get("document_id", ""))
 
-        if document_id in eligible_documents:
-            eligible_positions.append(position)
+        if document_id not in eligible_documents:
+            continue
+
+        if chunk.get("statute_namespace") != "PECA_2016":
+            continue
+
+        chunk_metadata = chunk.get("metadata", {})
+
+        if not isinstance(chunk_metadata, dict):
+            continue
+
+        if chunk_metadata.get("statute_namespace") != "PECA_2016":
+            continue
+
+        if chunk.get("review_required") is True:
+            continue
+
+        if chunk_metadata.get("review_required") is True:
+            continue
+
+        eligible_positions.append(position)
 
     if not eligible_positions:
         return []
@@ -165,19 +194,31 @@ def retrieve_legal_passages(
         document_id = str(chunk.get("document_id", ""))
         document = eligible_documents[document_id]
 
+        page_numbers = chunk.get("page_numbers", [])
+
+        page_number = (
+            page_numbers[0]
+            if isinstance(page_numbers, list) and page_numbers
+            else chunk.get("page_number")
+        )
+
         results.append({
             "text": chunk.get("text", ""),
             "score": float(score),
             "chunk_id": chunk.get("chunk_id"),
             "document_id": document_id,
             "document_title": document.get(
-                "official_title",
+                "title",
                 chunk.get("document_title", "Unknown document"),
             ),
-            "filename": chunk.get("filename"),
-            "page_number": chunk.get("page_number"),
+            "filename": document.get(
+                "local_filename",
+                chunk.get("filename"),
+            ),
+            "page_number": page_number,
+            "page_numbers": page_numbers,
             "section_reference": chunk.get(
-                "section_reference",
+                "section_ref",
                 "Unspecified section",
             ),
             "legal_status": document.get("legal_status"),
@@ -187,7 +228,11 @@ def retrieve_legal_passages(
             ),
             "source_verification": (
                 "verified"
-                if document.get("source_identity_verified") is True
+                if (
+                    document.get("source_identity_verified") is True
+                    and document.get("official_provenance_verified") is True
+                    and document.get("legal_status_verified") is True
+                )
                 else "unverified"
             ),
         })
