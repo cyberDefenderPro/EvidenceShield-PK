@@ -18,6 +18,10 @@ DEFAULT_DOCUMENT_DIR = BASE_DIR / "legal_data"
 DEFAULT_MANIFEST_PATH = DEFAULT_DOCUMENT_DIR / "source_manifest.json"
 DEFAULT_OUTPUT_DIR = DEFAULT_DOCUMENT_DIR / "vector_index"
 
+HISTORICAL_OUTPUT_DIR = (
+    DEFAULT_DOCUMENT_DIR / "historical_vector_index"
+)
+
 
 REQUIRED_VERIFICATION_FIELDS = (
     "source_identity_verified",
@@ -163,7 +167,30 @@ def build_legal_index(
 
     manifest_path = Path(manifest_path or DEFAULT_MANIFEST_PATH)
     document_dir = Path(document_dir or DEFAULT_DOCUMENT_DIR)
-    output_dir = Path(output_dir or DEFAULT_OUTPUT_DIR)
+    if output_dir is None:
+    output_dir = (
+        HISTORICAL_OUTPUT_DIR
+        if include_historical
+        else DEFAULT_OUTPUT_DIR
+    )
+else:
+    output_dir = Path(output_dir)
+
+# Prevent accidental mixing of default and historical indexes.
+output_dir = output_dir.resolve()
+
+default_path = DEFAULT_OUTPUT_DIR.resolve()
+historical_path = HISTORICAL_OUTPUT_DIR.resolve()
+
+if include_historical and output_dir == default_path:
+    raise ValueError(
+        "Historical index cannot overwrite the default index."
+    )
+
+if not include_historical and output_dir == historical_path:
+    raise ValueError(
+        "Default index cannot overwrite the historical index."
+    )
 
     documents = load_manifest(manifest_path)
 
