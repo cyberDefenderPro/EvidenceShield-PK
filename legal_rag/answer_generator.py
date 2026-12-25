@@ -5,7 +5,7 @@ import re
 from groq import Groq
 
 
-MODEL_NAME = "llama-3.3-70b-versatile"
+MODEL_NAME = "openai/gpt-oss-120b"
 
 
 def is_suspicious_passage(text):
