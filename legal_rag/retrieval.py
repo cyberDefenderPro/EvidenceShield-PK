@@ -5,10 +5,11 @@ Legal passage retrieval for EvidenceShield PK.
 Features:
 - Approved-source-only retrieval
 - Separate current and historical indexes
-- Chunk-level review and namespace validation
+- Strict chunk-level approval validation
+- Namespace and review-status validation
 - Semantic retrieval using FAISS
 - Exact section-number matching
-- Correct section metadata mapping
+- Correct manifest document-title mapping
 """
 
 import json
@@ -120,7 +121,7 @@ def extract_requested_section(question):
 
 def is_eligible_chunk(chunk, include_historical=False):
     """
-    Apply chunk-level safety checks.
+    Apply strict chunk-level safety checks.
 
     Document approval is independently checked against
     the source manifest.
@@ -131,48 +132,51 @@ def is_eligible_chunk(chunk, include_historical=False):
 
     nested = get_chunk_metadata(chunk)
 
-    # Exclude chunks requiring manual review.
+    # Reject chunks requiring manual review.
     if (
         chunk.get("review_required") is True
         or nested.get("review_required") is True
     ):
         return False
 
+    # Both metadata levels must identify the correct namespace.
+    if chunk.get("statute_namespace") != HISTORICAL_NAMESPACE:
+        return False
+
+    if nested.get("statute_namespace") != HISTORICAL_NAMESPACE:
+        return False
+
     if include_historical:
 
-        namespace = (
-            chunk.get("statute_namespace")
-            or nested.get("statute_namespace")
-        )
-
-        # Historical index currently contains original PECA 2016.
-        if namespace != HISTORICAL_NAMESPACE:
+        # Historical retrieval requires explicit approval.
+        if chunk.get("approved_for_historical_retrieval") is not True:
             return False
 
-        if chunk.get("approved_for_historical_retrieval") is False:
+        if nested.get("approved_for_historical_retrieval") is not True:
             return False
 
-        if nested.get("approved_for_historical_retrieval") is False:
+        # Both metadata levels must explicitly identify
+        # the chunk as historical-only.
+        if chunk.get("historical_only") is not True:
             return False
 
-        if chunk.get("historical_only") is False:
-            return False
-
-        if nested.get("historical_only") is False:
+        if nested.get("historical_only") is not True:
             return False
 
     else:
 
+        # Default retrieval requires explicit approval.
+        if chunk.get("approved_for_default_retrieval") is not True:
+            return False
+
+        if nested.get("approved_for_default_retrieval") is not True:
+            return False
+
+        # Historical material must never enter default retrieval.
         if chunk.get("historical_only") is True:
             return False
 
         if nested.get("historical_only") is True:
-            return False
-
-        if chunk.get("approved_for_default_retrieval") is False:
-            return False
-
-        if nested.get("approved_for_default_retrieval") is False:
             return False
 
     text = chunk.get("text", "")
@@ -407,21 +411,32 @@ def retrieve_legal_passages(
             "score": float(score),
             "chunk_id": chunk.get("chunk_id"),
             "document_id": document_id,
+
             "document_title": document.get(
-                "official_title",
-                chunk.get("document_title", "Unknown document"),
+                "title",
+                document.get(
+                    "official_title",
+                    chunk.get("document_title", "Unknown document"),
+                ),
             ),
+
             "filename": chunk.get("filename"),
             "page_number": chunk.get("page_number"),
             "section_reference": get_section_reference(chunk),
             "legal_status": document.get("legal_status"),
+
             "historical_only": document.get(
                 "is_historical_only",
                 False,
             ),
+
             "source_verification": (
                 "verified"
-                if document.get("source_identity_verified") is True
+                if (
+                    document.get("source_identity_verified") is True
+                    and document.get("official_provenance_verified") is True
+                    and document.get("legal_status_verified") is True
+                )
                 else "unverified"
             ),
         })
