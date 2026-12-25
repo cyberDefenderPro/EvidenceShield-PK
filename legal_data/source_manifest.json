@@ -1,16 +1,15 @@
 
 {
   "manifest_version": "2.0",
-  "project": "EvidenceShield PK",
-  "description": "Verified and classified Pakistani cybercrime legal source registry.",
+  "description": "Verified and controlled source manifest for EvidenceShield PK Legal RAG.",
   "documents": [
     {
-      "document_id": "PECA-CONSOLIDATED-WORKING",
-      "official_title": "The Prevention of Electronic Crimes Act, 2016 - Consolidated Working Copy",
+      "document_id": "PECA-CONSOLIDATED-CANDIDATE",
+      "title": "Prevention of Electronic Crimes Act, 2016 - Consolidated Candidate",
       "local_filename": "PECA_DOC.pdf",
-      "legislation_type": "Consolidated working copy",
-      "legislation_number": "XL of 2016, incorporating later amendments",
+      "expected_sha256": "b096696f758d4b1ec5e764ac500462667ba70e9daba7342050239395171d19f8",
       "source_tier": "primary_consolidated",
+      "statute_namespace": "PECA_2016",
       "legal_status": "verification_pending",
       "source_identity_verified": true,
       "official_provenance_verified": false,
@@ -20,39 +19,47 @@
       "approved_for_historical_retrieval": false,
       "include_in_default_index": false,
       "is_historical_only": false,
-      "expected_sha256": "b096696f758d4b1ec5e764ac500462667ba70e9daba7342050239395171d19f8",
+      "amendment_reference": [
+        "PECA 2016",
+        "PECA amendments through 2025 - consolidated text requires verification"
+      ],
       "source_url": null,
-      "notes": "Consolidated working copy. Contains duplicate and inconsistent provisions. Processing and comparison only until independently verified and corrected."
+      "exclude_pages": [],
+      "notes": "Candidate consolidated copy. Identity and file hash recorded, but official provenance and current legal status are not yet verified. Do not use for legal answers until verification is complete."
     },
     {
       "document_id": "PECA-AMENDMENT-2025",
-      "official_title": "The Prevention of Electronic Crimes (Amendment) Act, 2025",
+      "title": "Prevention of Electronic Crimes (Amendment) Act, 2025",
       "local_filename": "II. The Prevention of Electronic Crimes (Amendment) Act, 2025.pdf",
-      "legislation_type": "Amendment Act",
-      "legislation_number": "II of 2025",
+      "expected_sha256": "0c363beaf3575c228d44c3d47f9b02a18d1faa0384b0699b43caf5584cc94d32",
       "source_tier": "amendment_2025",
-      "legal_status": "in_force",
+      "statute_namespace": "PECA_2016",
+      "legal_status": "enacted_amendment",
       "source_identity_verified": true,
       "official_provenance_verified": true,
       "legal_status_verified": true,
       "approved_for_processing": true,
       "approved_for_default_retrieval": true,
-      "approved_for_historical_retrieval": true,
+      "approved_for_historical_retrieval": false,
       "include_in_default_index": true,
       "is_historical_only": false,
-      "expected_sha256": "0c363beaf3575c228d44c3d47f9b02a18d1faa0384b0699b43caf5584cc94d32",
-      "source_url": "https://www.na.gov.pk/uploads/documents/679b243193585_457.pdf",
-      "notes": "Act II of 2025. Gazette text identifies Presidential assent on 29 January 2025 and commencement at once. Retrieve as an amendment source, not as a complete consolidated PECA Act."
+      "amendment_reference": [
+        "Prevention of Electronic Crimes (Amendment) Act, 2025",
+        "Act II of 2025"
+      ],
+      "source_url": null,
+      "exclude_pages": [],
+      "notes": "Gazette of Pakistan Extraordinary copy. Use as an amendment source, not as a complete consolidated version of PECA. Retrieval must preserve the amended provision references."
     },
     {
-      "document_id": "PECA-AMENDMENT-2023",
-      "official_title": "Criminal Laws (Amendment) Act, 2023",
+      "document_id": "CRIMINAL-LAWS-AMENDMENT-2023",
+      "title": "Criminal Laws (Amendment) Act, 2023 - PECA-related amendments",
       "local_filename": "Prevention of Electronic Crimes (Amendment) {Criminal (Amendment) Act, 2023}.pdf",
-      "legislation_type": "Criminal Laws Amendment Act",
-      "legislation_number": "XXXVII of 2023",
+      "expected_sha256": "33a57b31d80b7a93b68aaf6402b80e14a39bc4dfc12dfe904fe8e0f2770fbb22",
       "source_tier": "amendment_2023",
-      "legal_status": "enacted_amendment_supersession_review_pending",
-      "source_identity_verified": true,
+      "statute_namespace": "MIXED_STATUTES_REQUIRES_SEGMENTATION",
+      "legal_status": "verification_pending",
+      "source_identity_verified": false,
       "official_provenance_verified": false,
       "legal_status_verified": false,
       "approved_for_processing": true,
@@ -60,18 +67,24 @@
       "approved_for_historical_retrieval": false,
       "include_in_default_index": false,
       "is_historical_only": false,
-      "expected_sha256": "33a57b31d80b7a93b68aaf6402b80e14a39bc4dfc12dfe904fe8e0f2770fbb22",
+      "amendment_reference": [
+        "Criminal Laws (Amendment) Act, 2023",
+        "PECA-related amendments",
+        "Qanun-e-Shahadat Order amendments",
+        "Pakistan Penal Code amendments"
+      ],
       "source_url": null,
-      "notes": "Act XXXVII of 2023. Contains amendments to PECA, PPC and Qanun-e-Shahadat. Must be divided into separate legal namespaces. Section 30 is superseded by the 2025 amendment. Historical retrieval requires further provenance and status verification."
+      "exclude_pages": [],
+      "notes": "Mixed-statute document. Processing is allowed for inspection only. PECA, QSO and PPC provisions must be separated into their own namespaces before retrieval approval. Verify Act identity, official provenance and the current status of the relevant PECA provisions."
     },
     {
-      "document_id": "PECA-2016-ORIGINAL",
-      "official_title": "The Prevention of Electronic Crimes Act, 2016",
+      "document_id": "PECA-2016-HISTORICAL",
+      "title": "Prevention of Electronic Crimes Act, 2016 - Original Enacted Text",
       "local_filename": "14. The Prevention of Electronic Crimes Act, 2016.pdf",
-      "legislation_type": "Principal Act",
-      "legislation_number": "XL of 2016",
+      "expected_sha256": "791f89f7b12de93e09199390c384c14670e3530c48786a3688477a1e99d95cf0",
       "source_tier": "historical_baseline",
-      "legal_status": "original_enacted_text_partly_superseded",
+      "statute_namespace": "PECA_2016",
+      "legal_status": "original_enacted_text_historical_baseline",
       "source_identity_verified": true,
       "official_provenance_verified": true,
       "legal_status_verified": true,
@@ -80,9 +93,15 @@
       "approved_for_historical_retrieval": true,
       "include_in_default_index": false,
       "is_historical_only": true,
-      "expected_sha256": "791f89f7b12de93e09199390c384c14670e3530c48786a3688477a1e99d95cf0",
-      "source_url": "https://www.pakistancode.gov.pk/pdffiles/administrator6a061efe0ed5bd153fa8b79b8eb4cba7.pdf",
-      "notes": "Original PECA 2016 baseline. Exclude unrelated Banks (Nationalization) Act material beginning at the Act XLI of 2016 marker on PDF page 27 and all subsequent unrelated content."
+      "amendment_reference": [
+        "Prevention of Electronic Crimes Act, 2016",
+        "Act XL of 2016"
+      ],
+      "source_url": null,
+      "exclude_pages": [
+        28
+      ],
+      "notes": "Historical baseline only. Page 28 is reported to contain unrelated Banks (Nationalization) amendment material and must be excluded from PECA processing. Do not use this original text as current law without amendment reconciliation."
     }
   ]
 }
