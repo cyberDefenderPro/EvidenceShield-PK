@@ -1,38 +1,62 @@
+
+# ==========================================
 # Environment variables and secrets
+# ==========================================
 .env
 .env.*
 !.env.example
 .streamlit/secrets.toml
 
+# ==========================================
 # Python cache and virtual environments
+# ==========================================
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 env/
 
+# ==========================================
 # Testing and coverage
+# ==========================================
 .pytest_cache/
 .coverage
 htmlcov/
 
+# ==========================================
 # IDE and operating system files
+# ==========================================
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
+# ==========================================
 # Logs and temporary files
+# ==========================================
 *.log
 tmp/
 temp/
 
+# ==========================================
 # Local databases and uploaded evidence
+# ==========================================
 *.db
 *.sqlite3
 uploads/
 private_evidence/
 
-# Model and generated temporary files
+# ==========================================
+# FAISS indexes
+# ==========================================
 *.faiss
 *.index
+
+# Allow approved production FAISS indexes
+!legal_data/vector_index/index.faiss
+!legal_data/historical_vector_index/index.faiss
+
+# ==========================================
+# Machine learning caches
+# ==========================================
+.cache/
