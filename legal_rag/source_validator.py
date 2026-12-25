@@ -2,14 +2,7 @@
 """
 Source validation and retrieval eligibility for EvidenceShield PK.
 
-Supported source tiers:
-- primary_consolidated
-- amendment_2025
-- amendment_2023
-- historical_baseline
-
-Processing approval does not automatically make a document
-eligible for current-law retrieval.
+Processing eligibility is separate from legal retrieval eligibility.
 """
 
 CURRENT_RETRIEVAL_TIERS = {
@@ -28,7 +21,6 @@ VALID_SOURCE_TIERS = (
 
 
 def get_source_tier(document):
-    """Return the normalized source tier."""
     if not isinstance(document, dict):
         return ""
 
@@ -36,44 +28,29 @@ def get_source_tier(document):
 
 
 def is_source_approved_for_processing(document):
-    """
-    Check whether a source is approved for backend ingestion.
+    """Allow controlled ingestion without implying legal authority."""
 
-    This is separate from approval for legal retrieval.
-    """
     if not isinstance(document, dict):
         return False
 
     return (
         document.get("approved_for_processing") is True
         and get_source_tier(document) in VALID_SOURCE_TIERS
+        and document.get("source_identity_verified") is True
     )
 
 
-def is_eligible_source(
-    document,
-    include_historical=False,
-):
+def is_eligible_source(document, include_historical=False):
     """
-    Determine whether a document can enter a retrieval collection.
+    Determine whether a source may be used for legal retrieval.
 
-    Default mode:
-        Primary consolidated and amendment sources only.
-
-    Historical mode:
-        Historical baseline only.
-
-    All sources must pass identity, legal-status and
-    retrieval-approval checks.
+    Both official provenance and legal status must be verified.
     """
-
-    if not isinstance(document, dict):
-        return False
 
     if not is_source_approved_for_processing(document):
         return False
 
-    if document.get("source_identity_verified") is not True:
+    if document.get("official_provenance_verified") is not True:
         return False
 
     if document.get("legal_status_verified") is not True:
@@ -98,12 +75,7 @@ def is_eligible_source(
     )
 
 
-def filter_eligible_sources(
-    documents,
-    include_historical=False,
-):
-    """Return only sources eligible for the selected retrieval mode."""
-
+def filter_eligible_sources(documents, include_historical=False):
     if not isinstance(documents, list):
         return []
 
@@ -117,20 +89,19 @@ def filter_eligible_sources(
     ]
 
 
-def get_source_status_message(
-    document,
-    include_historical=False,
-):
-    """Explain why a source is or is not eligible."""
+def get_source_status_message(document, include_historical=False):
 
     if not isinstance(document, dict):
         return "Invalid document metadata."
 
     if not is_source_approved_for_processing(document):
-        return "Source has not been approved for backend processing or has an invalid source tier."
+        return (
+            "Not approved for processing, or source identity "
+            "or source tier is invalid."
+        )
 
-    if document.get("source_identity_verified") is not True:
-        return "Source identity has not been verified."
+    if document.get("official_provenance_verified") is not True:
+        return "Official source provenance has not been verified."
 
     if document.get("legal_status_verified") is not True:
         return "Legal status has not been verified."
@@ -139,23 +110,27 @@ def get_source_status_message(
 
     if include_historical:
         if tier not in HISTORICAL_RETRIEVAL_TIERS:
-            return "This source is not classified as historical baseline."
+            return "Not classified as a historical baseline."
 
-        if document.get("approved_for_historical_retrieval") is not True:
+        if document.get(
+            "approved_for_historical_retrieval"
+        ) is not True:
             return "Historical retrieval approval is missing."
 
         return "Eligible for historical retrieval."
 
-    if tier in HISTORICAL_RETRIEVAL_TIERS:
-        return "Historical baseline; excluded from default retrieval."
+    if tier == "historical_baseline":
+        return "Historical baseline; excluded from current-law retrieval."
 
     if tier not in CURRENT_RETRIEVAL_TIERS:
         return "Unsupported source tier."
 
     if document.get("is_historical_only") is True:
-        return "Historical-only source; excluded from default retrieval."
+        return "Historical-only source."
 
-    if document.get("approved_for_default_retrieval") is not True:
+    if document.get(
+        "approved_for_default_retrieval"
+    ) is not True:
         return "Default retrieval approval is missing."
 
     return "Eligible for default retrieval."
