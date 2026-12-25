@@ -167,30 +167,32 @@ def build_legal_index(
 
     manifest_path = Path(manifest_path or DEFAULT_MANIFEST_PATH)
     document_dir = Path(document_dir or DEFAULT_DOCUMENT_DIR)
+
+    # Select the correct output directory.
     if output_dir is None:
-    output_dir = (
-        HISTORICAL_OUTPUT_DIR
-        if include_historical
-        else DEFAULT_OUTPUT_DIR
-    )
-else:
-    output_dir = Path(output_dir)
+        output_dir = (
+            HISTORICAL_OUTPUT_DIR
+            if include_historical
+            else DEFAULT_OUTPUT_DIR
+        )
+    else:
+        output_dir = Path(output_dir)
 
-# Prevent accidental mixing of default and historical indexes.
-output_dir = output_dir.resolve()
+    # Prevent accidental mixing of default and historical indexes.
+    output_dir = output_dir.resolve()
 
-default_path = DEFAULT_OUTPUT_DIR.resolve()
-historical_path = HISTORICAL_OUTPUT_DIR.resolve()
+    default_path = DEFAULT_OUTPUT_DIR.resolve()
+    historical_path = HISTORICAL_OUTPUT_DIR.resolve()
 
-if include_historical and output_dir == default_path:
-    raise ValueError(
-        "Historical index cannot overwrite the default index."
-    )
+    if include_historical and output_dir == default_path:
+        raise ValueError(
+            "Historical index cannot overwrite the default index."
+        )
 
-if not include_historical and output_dir == historical_path:
-    raise ValueError(
-        "Default index cannot overwrite the historical index."
-    )
+    if not include_historical and output_dir == historical_path:
+        raise ValueError(
+            "Default index cannot overwrite the historical index."
+        )
 
     documents = load_manifest(manifest_path)
 
