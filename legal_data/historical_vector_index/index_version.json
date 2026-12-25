@@ -1,0 +1,8 @@
+{
+    "index_type": "IndexFlatIP",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "embedding_dimension": 384,
+    "chunk_count": 82,
+    "index_sha256": "ea28665f64d8b002f31a5db2092fb1040cff147ba48a17caddbed63ef47c087f",
+    "metadata_sha256": "23bbcbc5ea7af2a0a1cf22baf66fec585d7a69a83baaf62feff2eb8f8c998a70"
+}
