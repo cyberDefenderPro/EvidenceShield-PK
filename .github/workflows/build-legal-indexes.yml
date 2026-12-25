@@ -1,0 +1,137 @@
+
+name: Build and Validate Legal FAISS Indexes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-legal-indexes:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build default and historical indexes
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from legal_rag.index_builder import build_legal_index
+
+          manifest = Path("legal_data/source_manifest.json")
+          documents = Path("legal_data")
+
+          print("\n=== BUILDING DEFAULT INDEX ===")
+          default_result = build_legal_index(
+              manifest_path=manifest,
+              document_dir=documents,
+              output_dir=Path("legal_data/vector_index"),
+              include_historical=False
+          )
+          print(default_result)
+
+          print("\n=== BUILDING HISTORICAL INDEX ===")
+          historical_result = build_legal_index(
+              manifest_path=manifest,
+              document_dir=documents,
+              output_dir=Path("legal_data/historical_vector_index"),
+              include_historical=True
+          )
+          print(historical_result)
+
+          assert default_result["status"] == "success"
+          assert historical_result["status"] == "success"
+
+          print("\nBoth index builds completed.")
+          PY
+
+      - name: Validate generated indexes
+        run: |
+          python - <<'PY'
+          import json
+          import faiss
+          from pathlib import Path
+
+          index_dirs = [
+              Path("legal_data/vector_index"),
+              Path("legal_data/historical_vector_index"),
+          ]
+
+          for directory in index_dirs:
+              print(f"\nValidating: {directory}")
+
+              index_file = directory / "index.faiss"
+              metadata_file = directory / "metadata.jsonl"
+              version_file = directory / "index_version.json"
+
+              for file in (index_file, metadata_file, version_file):
+                  if not file.is_file():
+                      raise FileNotFoundError(f"Missing file: {file}")
+
+              index = faiss.read_index(str(index_file))
+
+              with metadata_file.open("r", encoding="utf-8") as f:
+                  records = [
+                      json.loads(line)
+                      for line in f
+                      if line.strip()
+                  ]
+
+              with version_file.open("r", encoding="utf-8") as f:
+                  version = json.load(f)
+
+              if index.ntotal == 0:
+                  raise ValueError("FAISS index is empty.")
+
+              if index.ntotal != len(records):
+                  raise ValueError("FAISS/metadata count mismatch.")
+
+              if index.ntotal != version.get("chunk_count"):
+                  raise ValueError("Index version count mismatch.")
+
+              if index.d != 384:
+                  raise ValueError("Unexpected embedding dimension.")
+
+              print(f"FAISS vectors: {index.ntotal}")
+              print(f"Metadata records: {len(records)}")
+              print(f"Embedding dimension: {index.d}")
+              print("VALIDATION PASSED")
+
+          print("\nALL INDEX VALIDATIONS PASSED.")
+          PY
+
+      - name: Commit generated indexes to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -f \
+            legal_data/vector_index/index.faiss \
+            legal_data/vector_index/metadata.jsonl \
+            legal_data/vector_index/index_version.json \
+            legal_data/historical_vector_index/index.faiss \
+            legal_data/historical_vector_index/metadata.jsonl \
+            legal_data/historical_vector_index/index_version.json
+
+          if git diff --cached --quiet; then
+            echo "No index changes to commit."
+          else
+            git commit -m "Build and validate legal FAISS indexes"
+            git push
+          fi
